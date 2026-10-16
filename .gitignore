@@ -66,7 +66,4 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
-.cache/
 .DS_Store
-
-vendor/
