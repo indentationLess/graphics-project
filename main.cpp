@@ -155,6 +155,7 @@ int main() {
         glfwTerminate();
         return 1;
     }
+    GLint offset_location = glGetUniformLocation(program, "offset");
 
     // One mesh per team member. Pressing key i (1..N) draws shapes[i-1].
     // To add a shape: create a Mesh from its vertices & triangle indices, then push it into this list.
@@ -183,6 +184,14 @@ int main() {
             if(glfwGetKey(window, GLFW_KEY_1 + (int)i) == GLFW_PRESS)
                 current_shape = i;
 
+        // Mouse position -> -1..1 coords (y flipped since mouse y goes down)
+        // Uses window size not framebuffer size, mouse is in window units (matters on retina)
+        double mouse_x, mouse_y;
+        glfwGetCursorPos(window, &mouse_x, &mouse_y);
+        int window_w, window_h;
+        glfwGetWindowSize(window, &window_w, &window_h);
+        float x = 2.0f * (float)mouse_x / window_w - 1.0f;
+        float y = 1.0f - 2.0f * (float)mouse_y / window_h;
 
         //  Rendering
         int framebuffer_w, framebuffer_h;
@@ -193,6 +202,7 @@ int main() {
         glClear(GL_COLOR_BUFFER_BIT);
 
         glUseProgram(program);
+        glUniform2f(offset_location, x, y); // move the shape to the mouse
         shapes[current_shape].draw();
 
         glfwSwapBuffers(window);
