@@ -1,13 +1,18 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <vector>
 
 // A vertex has a position and a color (read by the vertex shader as attributes 0 and 1)
+struct Color {
+    uint8_t r, g, b, a;
+};
+
 struct Vertex {
     float position[3];
-    uint8_t color[4];
+    Color color;
 };
 
 // Holds the OpenGL objects (VBO, EBO, VAO) needed to draw one shape
@@ -121,6 +126,25 @@ GLuint load_program(const char* vs_path, const char* fs_path) {
     return program;
 }
 
+// adds a filled circle (or oval) to the vertices and indices
+// its just a center point + points around the edge, and a triangle from the center to each pair of edge points
+// x radius is multiplied by 0.75 (600/800) so circles don't look stretched in the window
+// lowkey inefficient, but i guess we could've actually drawn it by drawing ellipses using a lambda function but what i am doing is already overkill ngl.
+void add_circle(std::vector<Vertex>& vertices, std::vector<uint16_t>& indices, float cx, float cy, float rx, float ry, Color color) {
+    int segments = 40;
+    int center = vertices.size();
+    vertices.push_back({ {cx, cy, 0.0f}, color });
+    for(int i = 0; i < segments; i++) {
+        float angle = 2.0f * 3.14159f * i / segments;
+        vertices.push_back({ {cx + rx * 0.75f * cosf(angle), cy + ry * sinf(angle), 0.0f}, color });
+    }
+    for(int i = 0; i < segments; i++) {
+        indices.push_back(center);
+        indices.push_back(center + 1 + i);
+        indices.push_back(center + 1 + (i + 1) % segments);
+    }
+}
+
 #define WINDOW_W 800
 #define WINDOW_H 600
 
@@ -157,35 +181,69 @@ int main() {
     }
     GLint offset_location = glGetUniformLocation(program, "offset");
 
-    // One mesh per team member. Pressing key i (1..N) draws shapes[i-1].
-    // To add a shape: create a Mesh from its vertices & triangle indices, then push it into this list.
     std::vector<Mesh> shapes;
-    Mesh triangle;
-    triangle.create({
-        { { 0.0f,  0.5f, 0.0f }, {255, 255, 255, 255} },
-        { {-0.5f, -0.5f, 0.0f }, {255, 255, 255, 255} },
-        { { 0.5f, -0.5f, 0.0f }, {255, 255, 255, 255} },
-    }, { 0, 1, 2 });
-    shapes.push_back(triangle);
+
+    // Graduation bear, Omar
+    std::vector<Vertex> bear_vertices;
+    std::vector<uint16_t> bear_indices;
+
+    Color black = {20, 20, 20, 255};
+    Color brown = {150, 85, 45, 255};
+    Color tan = {240, 195, 160, 255};
+    Color white = {255, 255, 255, 255};
+    Color pink = {230, 40, 140, 255};
+    Color blue = {60, 170, 230, 255};
+    Color yellow = {250, 220, 40, 255};
+
+    // left ear
+    add_circle(bear_vertices, bear_indices, -0.36f, 0.33f, 0.15f, 0.15f, black);
+    add_circle(bear_vertices, bear_indices, -0.36f, 0.33f, 0.135f, 0.135f, brown);
+    add_circle(bear_vertices, bear_indices, -0.36f, 0.33f, 0.08f, 0.08f, tan);
+    // right ear
+    add_circle(bear_vertices, bear_indices, 0.36f, 0.33f, 0.15f, 0.15f, black);
+    add_circle(bear_vertices, bear_indices, 0.36f, 0.33f, 0.135f, 0.135f, brown);
+    add_circle(bear_vertices, bear_indices, 0.36f, 0.33f, 0.08f, 0.08f, tan);
+    // head
+    add_circle(bear_vertices, bear_indices, 0.0f, 0.0f, 0.5f, 0.43f, black);
+    add_circle(bear_vertices, bear_indices, 0.0f, 0.0f, 0.485f, 0.415f, brown);
+    // left eye
+    add_circle(bear_vertices, bear_indices, -0.19f, 0.06f, 0.12f, 0.14f, black);
+    add_circle(bear_vertices, bear_indices, -0.19f, 0.06f, 0.105f, 0.125f, white);
+    add_circle(bear_vertices, bear_indices, -0.19f, 0.06f, 0.075f, 0.09f, pink);
+    add_circle(bear_vertices, bear_indices, -0.205f, 0.05f, 0.04f, 0.045f, blue);
+    add_circle(bear_vertices, bear_indices, -0.17f, 0.11f, 0.02f, 0.022f, yellow);
+    // right eye
+    add_circle(bear_vertices, bear_indices, 0.19f, 0.06f, 0.12f, 0.14f, black);
+    add_circle(bear_vertices, bear_indices, 0.19f, 0.06f, 0.105f, 0.125f, white);
+    add_circle(bear_vertices, bear_indices, 0.19f, 0.06f, 0.075f, 0.09f, pink);
+    add_circle(bear_vertices, bear_indices, 0.175f, 0.05f, 0.04f, 0.045f, blue);
+    add_circle(bear_vertices, bear_indices, 0.21f, 0.11f, 0.02f, 0.022f, yellow);
+    // muzzle and nose
+    add_circle(bear_vertices, bear_indices, 0.0f, -0.2f, 0.23f, 0.17f, black);
+    add_circle(bear_vertices, bear_indices, 0.0f, -0.2f, 0.215f, 0.155f, tan);
+    add_circle(bear_vertices, bear_indices, 0.0f, -0.12f, 0.05f, 0.032f, black);
+
+    Mesh bear;
+    bear.create(bear_vertices, bear_indices);
+    shapes.push_back(bear);
 
     size_t current_shape = 0;
 
-    //  Game loop
+    //  game loop
     while(!glfwWindowShouldClose(window)) {
         glfwPollEvents();
 
-        //  Input handling
+        //  input handling
         // ESC quits the game
         if(glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, GLFW_TRUE);
 
-        // Number keys 1..N switch the drawn shape (GLFW_KEY_1..GLFW_KEY_9 are consecutive)
+        // number keys 1..N switch the drawn shape (GLFW_KEY_1..GLFW_KEY_9 are consecutive)
         for(size_t i = 0; i < shapes.size() && i < 9; i++)
             if(glfwGetKey(window, GLFW_KEY_1 + (int)i) == GLFW_PRESS)
                 current_shape = i;
 
-        // Mouse position -> -1..1 coords (y flipped since mouse y goes down)
-        // Uses window size not framebuffer size, mouse is in window units (matters on retina)
+        // mouse position -> -1..1 coords (y flipped since mouse y goes down)
         double mouse_x, mouse_y;
         glfwGetCursorPos(window, &mouse_x, &mouse_y);
         int window_w, window_h;
@@ -193,7 +251,7 @@ int main() {
         float x = 2.0f * (float)mouse_x / window_w - 1.0f;
         float y = 1.0f - 2.0f * (float)mouse_y / window_h;
 
-        //  Rendering
+        //  rendering
         int framebuffer_w, framebuffer_h;
         glfwGetFramebufferSize(window, &framebuffer_w, &framebuffer_h);
         glViewport(0, 0, framebuffer_w, framebuffer_h);
