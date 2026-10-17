@@ -145,6 +145,25 @@ void add_circle(std::vector<Vertex>& vertices, std::vector<uint16_t>& indices, f
     }
 }
 
+// adds a filled 5 pointed star to the vertices and indices
+// same idea as add_circle: a center point + 10 edge points that alternate between the outer tips and the inner corners
+// x is multiplied by 0.75 (600/800) too so the star doesn't look stretched in the window
+void add_star(std::vector<Vertex>& vertices, std::vector<uint16_t>& indices, float cx, float cy, float outer_r, float inner_r, Color color) {
+    int points = 10; // 5 tips + 5 inner corners
+    int center = vertices.size();
+    vertices.push_back({ {cx, cy, 0.0f}, color });
+    for(int i = 0; i < points; i++) {
+        float angle = 3.14159f / 2.0f + 2.0f * 3.14159f * i / points; // start at the top so a tip points up
+        float r = (i % 2 == 0) ? outer_r : inner_r;
+        vertices.push_back({ {cx + r * 0.75f * cosf(angle), cy + r * sinf(angle), 0.0f}, color });
+    }
+    for(int i = 0; i < points; i++) {
+        indices.push_back(center);
+        indices.push_back(center + 1 + i);
+        indices.push_back(center + 1 + (i + 1) % points);
+    }
+}
+
 #define WINDOW_W 800
 #define WINDOW_H 600
 
@@ -226,6 +245,20 @@ int main() {
     Mesh bear;
     bear.create(bear_vertices, bear_indices);
     shapes.push_back(bear);
+
+    // Star
+    std::vector<Vertex> star_vertices;
+    std::vector<uint16_t> star_indices;
+
+    Color reddish_purple = {175, 30, 110, 255};
+
+    // black outline first, then the colored star on top (same layering trick as the bear)
+    add_star(star_vertices, star_indices, 0.0f, 0.0f, 0.5f, 0.2f, black);
+    add_star(star_vertices, star_indices, 0.0f, 0.0f, 0.47f, 0.185f, reddish_purple);
+
+    Mesh star;
+    star.create(star_vertices, star_indices);
+    shapes.push_back(star);
 
     size_t current_shape = 0;
 
