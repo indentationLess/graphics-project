@@ -164,6 +164,27 @@ void add_star(std::vector<Vertex>& vertices, std::vector<uint16_t>& indices, flo
     }
 }
 
+void add_clipped_circle(std::vector<Vertex>& vertices, std::vector<uint16_t>& indices, float cx, float cy, float r, float clip_r, Color color) {
+    int segments = 40;
+    int center = vertices.size();
+    vertices.push_back({ {cx * 0.75f, cy, 0.0f}, color });
+    for(int i = 0; i < segments; i++) {
+        float angle = 2.0f * 3.14159f * i / segments;
+        float x = cx + r * cosf(angle), y = cy + r * sinf(angle);
+        float d = sqrtf(x * x + y * y); 
+        if(d > clip_r) {
+            x = x / d * clip_r;
+            y = y / d * clip_r;
+        }
+        vertices.push_back({ {x * 0.75f, y, 0.0f}, color });
+    }
+    for(int i = 0; i < segments; i++) {
+        indices.push_back(center);
+        indices.push_back(center + 1 + i);
+        indices.push_back(center + 1 + (i + 1) % segments);
+    }
+}
+
 #define WINDOW_W 800
 #define WINDOW_H 600
 
@@ -259,6 +280,22 @@ int main() {
     Mesh star;
     star.create(star_vertices, star_indices);
     shapes.push_back(star);
+
+    // Ball
+    std::vector<Vertex> ball_vertices;
+    std::vector<uint16_t> ball_indices;
+
+    add_circle(ball_vertices, ball_indices, 0.0f, 0.0f, 0.47f, 0.47f, black);
+    add_circle(ball_vertices, ball_indices, 0.0f, 0.0f, 0.45f, 0.45f, white);
+    add_circle(ball_vertices, ball_indices, 0.0f, 0.0f, 0.12f, 0.12f, black);
+    for(int k = 0; k < 5; k++) {
+        float angle = 3.14159f / 2.0f + 2.0f * 3.14159f * k / 5.0f;
+        add_clipped_circle(ball_vertices, ball_indices, 0.45f * cosf(angle), 0.45f * sinf(angle), 0.12f, 0.45f, black);
+    }
+
+    Mesh ball;
+    ball.create(ball_vertices, ball_indices);
+    shapes.push_back(ball);
 
     size_t current_shape = 0;
 
