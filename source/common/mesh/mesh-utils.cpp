@@ -8,6 +8,17 @@
 #define TINYOBJLOADER_IMPLEMENTATION
 #include <tiny_obj_loader.h>
 
+#include "../deserialize-utils.hpp"
+
+void Mesh::deserialize(const nlohmann::json& data) {
+    if(!data.is_string()) {
+        printf("A mesh entry must be the path of an .obj file\n");
+        return;
+    }
+    std::string path = asset_path(data.get<std::string>());
+    *this = load_obj(path.c_str());
+}
+
 // The OBJ format numbers positions, UVs and normals separately, but OpenGL needs one index per
 // whole vertex. A map from vertex bytes to index lets identical corners share one index.
 // Vertex has no padding (36 bytes of floats and bytes), so its raw bytes are a safe key.

@@ -103,9 +103,12 @@ Port and extend the Phase 1 code (`Mesh`, `load_shader` and `load_program` in `m
 
 ### Step 3: Asset loaders
 
-- `AssetLoader<T>` template singleton: `std::unordered_map<std::string, T*>`, with `deserialize(json)`, `get(name)` and `clear()`.
-- Specialized for `ShaderProgram`, `Texture2D`, `Sampler`, `Mesh` and `Material`. Materials load last because they reference the others by name.
+- `AssetLoader<T>`: one loader per type (all members static), holding `std::unordered_map<std::string, T*> assets`, with `deserialize(json)`, `add(name, asset)`, `get(name)` (prints a message and returns nullptr for an unknown name) and `clear()`.
+- Each asset reads its own entry with a `deserialize(json)` member, as the project document asks: `Shader` (`{"vs", "fs"}`), `Texture2D` and `Mesh` (a path string), `Sampler` (`{"MAG_FILTER", "MIN_FILTER", "WRAP_S", "WRAP_T", "BORDER_COLOR", "MAX_ANISOTROPY"}`). `AssetLoader<Material>` is specialized: the entry's `"type"` picks the class through `create_material()`.
+- Materials find their `"shader"`, `"texture"` and `"sampler"` through `AssetLoader<T>::get()`, so `deserialize_all_assets()` loads shaders, textures, samplers, meshes, then materials last. `clear_all_assets()` frees them all (materials first).
+- File paths in scene files are relative to the `assets/` folder (`"textures/wall.png"`), resolved by `asset_path()`.
 - The JSON `"assets"` block is loaded once per state enter and cleared on exit.
+- _Checkpoint:_ `config/phase2-test.json` loads 2 shaders, 2 textures, 2 samplers, 2 meshes (cube, sphere) and 5 materials; a typo in a name prints a message instead of crashing.
 
 ### Step 4: ECS core
 
@@ -135,7 +138,7 @@ Each frame:
 7. Draw transparent objects (blending on, depth mask off).
 8. **Post-process:** bind the default FB and draw a fullscreen triangle with the post shader, sampling the FBO color texture. Phase 2 effect: a **vignette** or **chromatic aberration** set in JSON.
 
-- Renderer settings come from the JSON `"systems"` block: `{ "sky": {"material": "sky"}, "postprocess": "assets/shaders/postprocess/vignette.frag" }`.
+- Renderer settings come from the JSON `"systems"` block: `{ "sky": {"material": "sky"}, "postprocess": "shaders/postprocess/vignette.frag" }`.
 - Write the renderer so it can draw **any camera into any render target**. The game needs this anyway for post-processing, and it is what makes the "enemy vision" option in section 4.3 possible.
 
 ### Step 7: Scene file format
@@ -149,24 +152,24 @@ Each frame:
   },
   "scene": {
     "renderer": {
-      "sky": "assets/textures/sky.jpg",
-      "postprocess": "assets/shaders/postprocess/vignette.frag",
+      "sky": "textures/sky.jpg",
+      "postprocess": "shaders/postprocess/vignette.frag",
     },
     "assets": {
       "shaders": {
         "textured": {
-          "vs": "assets/shaders/textured.vert",
-          "fs": "assets/shaders/textured.frag",
+          "vs": "shaders/textured.vert",
+          "fs": "shaders/textured.frag",
         },
       },
-      "textures": { "wall": "assets/textures/wall_albedo.png" },
+      "textures": { "wall": "textures/wall_albedo.png" },
       "samplers": {
         "pixel": {
           "MAG_FILTER": "GL_NEAREST",
           "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR",
         },
       },
-      "meshes": { "pillar": "assets/models/pillar.obj" },
+      "meshes": { "pillar": "models/pillar.obj" },
       "materials": {
         "wall": {
           "type": "textured",

@@ -6,6 +6,7 @@
 
 #include <glad/gl.h>
 #include <glm/glm.hpp>
+#include <nlohmann/json.hpp>
 
 // 4 bytes: r, g, b, a. The VAO normalizes them so 255 becomes 1.0 in the shader.
 struct Color {
@@ -56,6 +57,10 @@ struct Mesh {
         glBindVertexArray(0);
         count = (GLsizei)indices.size();
     }
+
+    // Loads the mesh from a scene-file entry: the path of an .obj file, relative to the assets
+    // folder, e.g. "models/cube.obj". Defined in mesh-utils.cpp next to the OBJ loader.
+    void deserialize(const nlohmann::json& data);
 
     // Binding the VAO brings back the attributes, the VBO and the EBO
     void draw() const {

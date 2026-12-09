@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glad/gl.h>
+#include <nlohmann/json.hpp>
 
 // An image stored on the GPU (one OpenGL 2D texture).
 // How it is filtered and wrapped is NOT stored here: that is the Sampler's job,
@@ -21,6 +22,10 @@ struct Texture2D {
         glBindTexture(GL_TEXTURE_2D, texture);
         glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0, format, type, pixels);
     }
+
+    // Loads the texture from a scene-file entry: the path of an image file, relative to the
+    // assets folder, e.g. "textures/wall.png". Defined in texture-utils.cpp next to the image loader.
+    void deserialize(const nlohmann::json& data);
 
     // Builds the smaller copies (mipmaps) used by the *_MIPMAP_* minification filters
     void generate_mipmap() const {

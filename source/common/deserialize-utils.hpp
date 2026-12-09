@@ -12,6 +12,15 @@
 #include <glm/glm.hpp>
 #include <nlohmann/json.hpp>
 
+// Turns a file path from a scene file into a full path.
+// Paths in scene files are relative to the assets folder ("textures/wall.png"),
+// so the game finds them from any working directory. Absolute paths are kept as they are.
+inline std::string asset_path(const std::string& path) {
+    bool absolute = !path.empty() && (path[0] == '/' || path[0] == '\\' || (path.size() > 1 && path[1] == ':'));
+    if(absolute) return path;
+    return std::string(ASSETS_DIR) + path;
+}
+
 // Reads an array of numbers, e.g. "tint": [1, 0.5, 0, 1]
 inline glm::vec2 read_vec2(const nlohmann::json& data, const char* key, glm::vec2 fallback) {
     if(!data.contains(key)) return fallback;
@@ -53,6 +62,13 @@ inline GLenum read_gl_enum(const nlohmann::json& data, const char* key, GLenum f
         {"GL_CONSTANT_COLOR", GL_CONSTANT_COLOR}, {"GL_ONE_MINUS_CONSTANT_COLOR", GL_ONE_MINUS_CONSTANT_COLOR},
         {"GL_CONSTANT_ALPHA", GL_CONSTANT_ALPHA}, {"GL_ONE_MINUS_CONSTANT_ALPHA", GL_ONE_MINUS_CONSTANT_ALPHA},
         {"GL_SRC_ALPHA_SATURATE", GL_SRC_ALPHA_SATURATE},
+        // texture filters (samplers)
+        {"GL_NEAREST", GL_NEAREST}, {"GL_LINEAR", GL_LINEAR},
+        {"GL_NEAREST_MIPMAP_NEAREST", GL_NEAREST_MIPMAP_NEAREST}, {"GL_LINEAR_MIPMAP_NEAREST", GL_LINEAR_MIPMAP_NEAREST},
+        {"GL_NEAREST_MIPMAP_LINEAR", GL_NEAREST_MIPMAP_LINEAR}, {"GL_LINEAR_MIPMAP_LINEAR", GL_LINEAR_MIPMAP_LINEAR},
+        // texture wrapping (samplers)
+        {"GL_REPEAT", GL_REPEAT}, {"GL_MIRRORED_REPEAT", GL_MIRRORED_REPEAT},
+        {"GL_CLAMP_TO_EDGE", GL_CLAMP_TO_EDGE}, {"GL_CLAMP_TO_BORDER", GL_CLAMP_TO_BORDER},
     };
     if(!data.contains(key)) return fallback;
     std::string name = data[key].get<std::string>();

@@ -20,6 +20,7 @@ add_executable(game
    source/common/texture/texture-utils.cpp
    source/common/material/pipeline-state.cpp
    source/common/material/material.cpp
+   source/common/asset-loader.cpp
    vendor/glad/src/gl.c
 )
 target_include_directories(game PRIVATE

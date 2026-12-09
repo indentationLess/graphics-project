@@ -1,0 +1,90 @@
+{
+    "assets": {
+        "shaders": {
+            "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
+            "textured": { "vs": "shaders/textured.vert", "fs": "shaders/textured.frag" }
+        },
+        "textures": {
+            "checker": "textures/checker.png",
+            "grate": "textures/grate.png"
+        },
+        "samplers": {
+            "pixel": {
+                "MAG_FILTER": "GL_NEAREST",
+                "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR",
+                "WRAP_S": "GL_REPEAT",
+                "WRAP_T": "GL_REPEAT"
+            },
+            "smooth": {
+                "MAG_FILTER": "GL_LINEAR",
+                "MIN_FILTER": "GL_LINEAR_MIPMAP_LINEAR",
+                "WRAP_S": "GL_REPEAT",
+                "WRAP_T": "GL_REPEAT",
+                "MAX_ANISOTROPY": 16
+            }
+        },
+        "meshes": {
+            "cube": "models/cube.obj",
+            "sphere": "models/sphere.obj"
+        },
+        "materials": {
+            "red": {
+                "type": "tinted",
+                "shader": "tinted",
+                "tint": [0.9, 0.2, 0.2, 1.0],
+                "pipelineState": {
+                    "faceCulling": { "enabled": true },
+                    "depthTesting": { "enabled": true }
+                }
+            },
+            "checker": {
+                "type": "textured",
+                "shader": "textured",
+                "texture": "checker",
+                "sampler": "pixel",
+                "pipelineState": {
+                    "faceCulling": { "enabled": true },
+                    "depthTesting": { "enabled": true }
+                }
+            },
+            "checker_smooth": {
+                "type": "textured",
+                "shader": "textured",
+                "texture": "checker",
+                "sampler": "smooth",
+                "pipelineState": {
+                    "faceCulling": { "enabled": true },
+                    "depthTesting": { "enabled": true }
+                }
+            },
+            "grate": {
+                "type": "textured",
+                "shader": "textured",
+                "texture": "grate",
+                "sampler": "pixel",
+                "alphaThreshold": 0.5,
+                "pipelineState": {
+                    "faceCulling": { "enabled": false },
+                    "depthTesting": { "enabled": true }
+                }
+            },
+            "glass": {
+                "type": "tinted",
+                "shader": "tinted",
+                "tint": [0.3, 0.6, 1.0, 0.4],
+                "transparent": true,
+                "pipelineState": {
+                    "faceCulling": { "enabled": true },
+                    "depthTesting": { "enabled": true },
+                    "blending": {
+                        "enabled": true,
+                        "equation": "GL_FUNC_ADD",
+                        "sourceFactor": "GL_SRC_ALPHA",
+                        "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA"
+                    },
+                    "depthMask": false
+                }
+            }
+        }
+    }
+}

@@ -2,13 +2,15 @@
 
 #include <stdio.h>
 
+#include "../asset-loader.hpp"
 #include "../deserialize-utils.hpp"
 
 // Base material keys:
-// { "pipelineState": { ... see PipelineState::deserialize ... }, "transparent": false }
-// The "shader" (and "texture"/"sampler") names are looked up by the asset loaders (Step 3).
+// { "shader": "name", "pipelineState": { ... see PipelineState::deserialize ... }, "transparent": false }
+// The shader is found by name in AssetLoader<Shader>, so shaders must be loaded first.
 void Material::deserialize(const nlohmann::json& data) {
     if(!data.is_object()) return;
+    if(data.contains("shader")) shader = AssetLoader<Shader>::get(data["shader"].get<std::string>());
     if(data.contains("pipelineState")) pipeline_state.deserialize(data["pipelineState"]);
     transparent = data.value("transparent", transparent);
 }
@@ -47,6 +49,8 @@ void TexturedMaterial::setup() const {
 void TexturedMaterial::deserialize(const nlohmann::json& data) {
     TintedMaterial::deserialize(data);
     if(!data.is_object()) return;
+    if(data.contains("texture")) texture = AssetLoader<Texture2D>::get(data["texture"].get<std::string>());
+    if(data.contains("sampler")) sampler = AssetLoader<Sampler>::get(data["sampler"].get<std::string>());
     alpha_threshold = data.value("alphaThreshold", alpha_threshold);
 }
 

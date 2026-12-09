@@ -3,6 +3,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../deserialize-utils.hpp"
+
+void Shader::deserialize(const nlohmann::json& data) {
+    if(!data.is_object() || !data.contains("vs") || !data.contains("fs")) {
+        printf("A shader needs \"vs\" and \"fs\" paths\n");
+        return;
+    }
+    std::string vs_path = asset_path(data["vs"].get<std::string>());
+    std::string fs_path = asset_path(data["fs"].get<std::string>());
+    create(vs_path.c_str(), fs_path.c_str());
+}
+
 GLuint load_shader(const char* file_path, GLenum shader_type) {
     // Read the whole file into a C string
     FILE* file = fopen(file_path, "rb");

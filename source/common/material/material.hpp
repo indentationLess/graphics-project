@@ -43,7 +43,7 @@ struct TintedMaterial : public Material {
     glm::vec4 tint = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
 
     void setup() const override;
-    // Keys: "tint": [r, g, b, a] (plus the base Material keys)
+    // Keys: "tint": [r, g, b, a] (plus the base Material keys: "shader", "pipelineState", "transparent")
     void deserialize(const nlohmann::json& data) override;
 };
 
@@ -57,7 +57,7 @@ struct TexturedMaterial : public TintedMaterial {
     float alpha_threshold = 0.0f;
 
     void setup() const override;
-    // Keys: "alphaThreshold": 0.5 (plus the TintedMaterial keys)
+    // Keys: "texture": "name", "sampler": "name", "alphaThreshold": 0.5 (plus the TintedMaterial keys)
     void deserialize(const nlohmann::json& data) override;
 };
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glad/gl.h>
+#include <nlohmann/json.hpp>
 
 // Loads and compiles one shader stage from a file.
 // shader_type: either GL_VERTEX_SHADER or GL_FRAGMENT_SHADER.
@@ -21,6 +22,10 @@ struct Shader {
     void create(const char* vs_path, const char* fs_path) {
         program = load_program(vs_path, fs_path);
     }
+
+    // Creates the program from a scene-file entry: { "vs": "shaders/x.vert", "fs": "shaders/x.frag" }
+    // (paths relative to the assets folder)
+    void deserialize(const nlohmann::json& data);
 
     void destroy() {
         if(program) glDeleteProgram(program);

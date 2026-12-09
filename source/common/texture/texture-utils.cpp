@@ -5,6 +5,17 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+#include "../deserialize-utils.hpp"
+
+void Texture2D::deserialize(const nlohmann::json& data) {
+    if(!data.is_string()) {
+        printf("A texture entry must be the path of an image file\n");
+        return;
+    }
+    std::string path = asset_path(data.get<std::string>());
+    *this = load_texture(path.c_str());
+}
+
 Texture2D load_texture(const char* file_path, bool generate_mipmap) {
     Texture2D texture;
 
