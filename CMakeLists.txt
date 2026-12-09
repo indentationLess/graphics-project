@@ -18,6 +18,8 @@ add_executable(game
    source/common/shader/shader.cpp
    source/common/mesh/mesh-utils.cpp
    source/common/texture/texture-utils.cpp
+   source/common/material/pipeline-state.cpp
+   source/common/material/material.cpp
    vendor/glad/src/gl.c
 )
 target_include_directories(game PRIVATE
@@ -27,10 +29,12 @@ target_include_directories(game PRIVATE
    vendor/glm              # math: vectors, matrices, quaternions
    vendor/stb              # stb_image: decodes PNG/JPG files
    vendor/tinyobjloader    # parses .obj model files
+   vendor/json             # nlohmann/json: reads the scene and config files
 )
 target_link_libraries(game PRIVATE glfw)
 target_compile_definitions(game PRIVATE
    _CRT_SECURE_NO_WARNINGS
    GL_SILENCE_DEPRECATION
-   ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets/"   # Absolute path, so the game runs from any working directory
+   ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets/"   # Absolute paths, so the game runs from any working directory
+   CONFIG_DIR="${CMAKE_SOURCE_DIR}/config/"
 )

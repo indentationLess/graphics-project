@@ -93,11 +93,13 @@ Port and extend the Phase 1 code (`Mesh`, `load_shader` and `load_program` in `m
 
 ### Step 2: Materials and pipeline state
 
-- **PipelineState** `{faceCulling{enabled, face, frontFace}, depthTesting{enabled, func}, blending{enabled, equation, src, dst, constantColor}, colorMask, depthMask}`, with `setup()` that issues the GL calls and `deserialize(json)`.
-- **Material** (abstract): `shader*`, `PipelineState`, `bool transparent`, and virtual `setup()` / `deserialize()`.
-  - **TintedMaterial**: plus `vec4 tint`.
-  - **TexturedMaterial**: plus `Texture2D*`, `Sampler*`, `alphaThreshold` (for alpha-tested sprites and decals).
-- Factory: `"type": "tinted" | "textured" | "lit"` creates the matching class.
+- **PipelineState** `{face_culling{enabled, culled_face, front_face}, depth_testing{enabled, function}, blending{enabled, equation, source_factor, destination_factor, constant_color}, color_mask, depth_mask}`, with `setup()` that issues the GL calls and `deserialize(json)`. JSON keys are camelCase and GL enums are written by name (`"culledFace": "GL_BACK"`), read by `read_gl_enum` in `deserialize-utils.hpp`.
+- **Material** (Lab 8, abstract): `Shader* shader`, `PipelineState pipeline_state`, `bool transparent`, pure virtual `setup()`, virtual `deserialize()`, `get_uniform_location()`, virtual destructor.
+  - **TintedMaterial** (Lab 8's StandardMaterial): plus `vec4 tint`. Its `setup()` applies the pipeline state, uses the shader and sends `tint`.
+  - **TexturedMaterial** (extends TintedMaterial): plus `Texture2D*`, `Sampler*`, `alpha_threshold` (for alpha-tested sprites and decals; the shader `discard`s below it). Texture and sampler go on unit 0.
+- Factory: `create_material("tinted" | "textured" | "lit")` creates the matching class.
+- Asset names in the material JSON (`"shader"`, `"texture"`, `"sampler"`) are resolved by the asset loaders in Step 3.
+- _Checkpoint:_ `config/step2-materials.json` draws an opaque tinted cube, a textured cube, an alpha-tested grate and a blended glass panel.
 
 ### Step 3: Asset loaders
 
