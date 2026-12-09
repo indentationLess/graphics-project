@@ -1,6 +1,7 @@
-// Phase 2, Step 3 checkpoint: every asset (shaders, textures, samplers, meshes, materials)
-// is loaded from the scene file's "assets" block into the AssetLoaders and found by name.
-// The objects' placement is still hard-coded here; Step 4 (ECS) moves it into the file too.
+// Phase 2, Step 4 checkpoint: the whole scene (assets AND entities with their scene graph)
+// comes from the config file. This is Lab 8's island, built from JSON instead of C++.
+// Still hard-coded here: the camera (Step 5 adds a camera component and controller)
+// and the island/water animation (Step 5 adds a movement component).
 // Temporary: Step 8 replaces this with the application.
 //
 // Usage: game [config.json]   (defaults to config/phase2-test.json)
@@ -8,7 +9,6 @@
 
 #include <stdio.h>
 #include <fstream>
-#include <vector>
 
 // We must include GLAD before GLFW
 #include <glad/gl.h>
@@ -18,18 +18,18 @@
 #include <nlohmann/json.hpp>
 
 #include "common/asset-loader.hpp"
+#include "common/components/mesh-renderer.hpp"
+#include "common/ecs/world.hpp"
 
 #define WINDOW_W 1280
 #define WINDOW_H 720
 
-// One thing to draw: a mesh and a material by name, and where to put it
-struct DrawItem {
-    const char* mesh;
-    const char* material;
-    glm::vec3 position;
-    glm::vec3 scale;
-    bool spins;
-};
+// Finds an entity by name (null if there is none). Only used for the temporary animation below.
+Entity* find_entity(World& world, const char* name) {
+    for(Entity* entity : world.entities)
+        if(entity->name == name) return entity;
+    return nullptr;
+}
 
 int main(int argc, char** argv) {
     const char* config_path = argc > 1 ? argv[1] : CONFIG_DIR "phase2-test.json";
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-    GLFWwindow* window = glfwCreateWindow(WINDOW_W, WINDOW_H, "SWGCG301 Phase 2 - Step 3", NULL, NULL);
+    GLFWwindow* window = glfwCreateWindow(WINDOW_W, WINDOW_H, "SWGCG301 Phase 2 - Step 4", NULL, NULL);
     if(!window) {
         printf("Failed to create Window\n");
         glfwTerminate();
@@ -71,31 +71,31 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Everything in the "assets" block goes into the AssetLoaders (needs the OpenGL context)
+    // Assets first: the components look their mesh/material up by name while being deserialized
     deserialize_all_assets(config["assets"]);
+    World world;
+    world.deserialize(config["world"]);
+    printf("Loaded %zu entities\n", world.entities.size());
 
-    // Opaque objects first, then transparent ones (the forward renderer sorts this in Step 6)
-    std::vector<DrawItem> items = {
-        {"cube",   "red",            {-2.4f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, true},
-        {"cube",   "checker",        {-0.8f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, true},
-        {"sphere", "checker_smooth", { 0.8f, 0.0f, 0.0f}, {1.2f, 1.2f, 1.2f}, true},
-        {"cube",   "grate",          { 2.4f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, true},
-        {"cube",   "glass",          { 0.0f, 0.0f, 1.2f}, {6.4f, 1.4f, 0.1f}, false},
-    };
+    Entity* water = find_entity(world, "water");
+    Entity* island = find_entity(world, "island");
 
-    bool ok = true;
-    for(const DrawItem& item : items) {
-        Mesh* mesh = AssetLoader<Mesh>::get(item.mesh);
-        Material* material = AssetLoader<Material>::get(item.material);
-        if(!mesh || !mesh->count || !material || !material->shader || !material->shader->program) ok = false;
-    }
-    if(!ok) printf("Some assets are missing or failed to load (see the messages above)\n");
+    float last_frame_time = (float)glfwGetTime();
 
     //  game loop
-    while(ok && !glfwWindowShouldClose(window)) {
+    while(!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         if(glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, GLFW_TRUE);
+
+        float time = (float)glfwGetTime();
+        float delta_time = time - last_frame_time;
+        last_frame_time = time;
+
+        // Lab 8's animation: the water breathes up and down, the island turns 1 radian per second.
+        // Only the island node changes, and everything on it turns with it.
+        if(water) water->scale = glm::vec3(10.0f, 1.0f + 0.1f * glm::sin(time), 10.0f);
+        if(island) island->rotation = glm::angleAxis(delta_time, glm::vec3(0.0f, 1.0f, 0.0f)) * island->rotation;
 
         int framebuffer_w, framebuffer_h;
         glfwGetFramebufferSize(window, &framebuffer_w, &framebuffer_h);
@@ -106,36 +106,39 @@ int main(int argc, char** argv) {
         // so without this the depth buffer would never be cleared again
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glDepthMask(GL_TRUE);
-        glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
+        glClearColor(0.90f, 0.95f, 1.00f, 1.00f);
         glClearDepth(1.0);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        float time = (float)glfwGetTime();
-        glm::mat4 V = glm::lookAt(glm::vec3(0.0f, 1.5f, 5.5f), glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        // Lab 8's camera, hard-coded until Step 5
+        glm::vec3 camera_position = glm::vec3(10.0f, 5.0f, 10.0f);
+        glm::vec3 camera_direction = glm::normalize(glm::vec3(-1.0f, 0.0f, -1.0f));
+        glm::mat4 V = glm::lookAt(camera_position, camera_position + camera_direction, glm::vec3(0.0f, 1.0f, 0.0f));
         glm::mat4 P = glm::perspective(glm::radians(60.0f), (float)framebuffer_w / framebuffer_h, 0.1f, 100.0f);
         glm::mat4 VP = P * V;
 
-        for(const DrawItem& item : items) {
-            Mesh* mesh = AssetLoader<Mesh>::get(item.mesh);
-            Material* material = AssetLoader<Material>::get(item.material);
+        // Lab 8's draw loop. Entities are drawn in file order, which puts the glass last;
+        // the forward renderer (Step 6) will sort opaque/transparent itself.
+        for(Entity* entity : world.entities) {
+            MeshRendererComponent* renderer = entity->get_component<MeshRendererComponent>();
+            if(!renderer || !renderer->mesh || !renderer->material) continue; // group nodes are not drawn
 
-            glm::mat4 M = glm::translate(glm::mat4(1.0f), item.position);
-            if(item.spins) M = glm::rotate(M, time, glm::normalize(glm::vec3(0.3f, 1.0f, 0.2f)));
-            M = glm::scale(M, item.scale);
+            renderer->material->setup();
+            glm::mat4 M = entity->get_model_matrix();
             glm::mat4 MVP = VP * M;
-
-            material->setup(); // pipeline state, shader, uniforms
-            glUniformMatrix4fv(material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
-            mesh->draw();
+            glUniformMatrix4fv(renderer->material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
+            renderer->mesh->draw();
         }
 
+        world.delete_marked_entities();
         glfwSwapBuffers(window);
     }
 
-    //  Clean up: frees every GPU object the loaders created (needs the context, so before glfwTerminate)
+    //  Clean up: entities first (their components point to assets), then the assets
+    world.clear();
     clear_all_assets();
 
     glfwDestroyWindow(window);
     glfwTerminate();
-    return ok ? 0 : 1;
+    return 0;
 }

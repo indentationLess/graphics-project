@@ -112,16 +112,19 @@ Port and extend the Phase 1 code (`Mesh`, `load_shader` and `load_program` in `m
 
 ### Step 4: ECS core
 
-- **Transform** `{position, rotation (euler, degrees in JSON), scale}` with `toMat4()`.
-- **Entity** `{name, parent*, localTransform, vector<Component*>, World*}`, with `getLocalToWorldMatrix()` (walks up through the parents), `addComponent<T>()`, `getComponent<T>()` and `deleteComponent<T>()`.
-- **Component** (abstract) `{Entity* owner}`, with `virtual deserialize(json)` and a static `getID()` string used for the type registry.
-- **World**: owns the entities. `add()`, `markForRemoval()` and `deleteMarkedEntities()`, so enemies can die mid-frame safely. `deserialize(json, parent)` recurses into `"children"` for a full scene graph.
-- Component registry: `"type": "Camera"` maps to a factory lambda, which keeps the deserializer open to new components.
+Built on Lab 8's `Entity` / `World`:
+
+- **Entity** `{name, world*, parent*, position, glm::quat rotation, scale, vector<Component*> components}`. `get_model_matrix()` is Lab 8's recursive `parent->get_model_matrix() * T*R*S`. `add_component<T>()`, `get_component<T>()` (dynamic_cast) and `delete_component<T>()`; the entity deletes its components.
+- **Component** (abstract) `{Entity* owner}`, with `virtual deserialize(json)` and a virtual destructor.
+- **World** (Lab 8): `vector<Entity*> entities`, `add_entity()`, `remove_entity()` (children are adopted by the grandparent, with the lab's delete/erase bug fixed), plus `mark_for_removal()` and `delete_marked_entities()` so enemies can die mid-frame safely, and `clear()`. `deserialize(json, parent)` recurses into `"children"` for a full scene graph.
+- Entity JSON: `{"name", "position", "rotation" (degrees, applied Z, then X, then Y), "scale", "components": [...], "children": [...]}`.
+- Component registry: `create_component("Mesh Renderer")` looks the `"type"` up in a table of factory functions (`components/component-registry.cpp`); adding a component type is one line there.
+- **MeshRendererComponent** `{Mesh*, Material*}`, resolved through the AssetLoaders, is done here (not in Step 5) so the checkpoint has something to draw.
+- _Checkpoint:_ the `"world"` block of `config/phase2-test.json` is Lab 8's island (water, island, sand, tree with 4 leaves, plus a textured crate, a sphere and a glass panel), 17 entities, loaded from JSON and drawn with Lab 8's draw loop.
 
 ### Step 5: Core components and simple systems
 
 - **CameraComponent** `{type: perspective|orthographic, fovY, orthoHeight, near, far}`, with `getViewMatrix()` taken from the owner's world matrix and `getProjectionMatrix(viewportSize)`.
-- **MeshRendererComponent** `{Mesh*, Material*}`, resolved through the AssetLoaders.
 - **FreeCameraControllerComponent** + **System**: WASD/QE moves, the mouse looks (cursor locked while RMB is held), Shift sprints.
 - **MovementComponent** + **System**: linear and angular velocity. Gives cheap "3D motion" for spinning pickups.
 

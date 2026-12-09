@@ -21,6 +21,9 @@ add_executable(game
    source/common/material/pipeline-state.cpp
    source/common/material/material.cpp
    source/common/asset-loader.cpp
+   source/common/ecs/entity.cpp
+   source/common/ecs/world.cpp
+   source/common/components/component-registry.cpp
    vendor/glad/src/gl.c
 )
 target_include_directories(game PRIVATE
