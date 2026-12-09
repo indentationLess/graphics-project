@@ -12,14 +12,25 @@ set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 set(GLFW_USE_HYBRID_HPG ON CACHE BOOL "" FORCE)     # Use the high performance GPU if available
 add_subdirectory(vendor/glfw EXCLUDE_FROM_ALL)
 
-add_executable(game main.cpp vendor/glad/src/gl.c)
+# Added a new .cpp file? Add it to this list, CMake only compiles files it knows about.
+add_executable(game
+   source/main.cpp
+   source/common/shader/shader.cpp
+   source/common/mesh/mesh-utils.cpp
+   source/common/texture/texture-utils.cpp
+   vendor/glad/src/gl.c
+)
 target_include_directories(game PRIVATE
+   source
    vendor/glfw/include
    vendor/glad/include
+   vendor/glm              # math: vectors, matrices, quaternions
+   vendor/stb              # stb_image: decodes PNG/JPG files
+   vendor/tinyobjloader    # parses .obj model files
 )
 target_link_libraries(game PRIVATE glfw)
 target_compile_definitions(game PRIVATE
    _CRT_SECURE_NO_WARNINGS
    GL_SILENCE_DEPRECATION
-   SHADER_DIR="${CMAKE_SOURCE_DIR}/shaders/"   # Absolute path, so the game runs from any working directory
+   ASSETS_DIR="${CMAKE_SOURCE_DIR}/assets/"   # Absolute path, so the game runs from any working directory
 )

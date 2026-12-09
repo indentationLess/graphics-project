@@ -67,15 +67,28 @@ tools/                          # all offline; outputs are committed, so buildin
 
 Goal: a scene fully described by JSON, built from ECS entities, drawn by a forward renderer with sky and post-processing, and explored with a free camera.
 
+### Code conventions: follow the labs (`docs/Labs`)
+
+Everything in this plan is written in the style the labs teach, so the code matches what was covered and is easy to explain at the discussion:
+
+- plain `struct`s that own GL handles, with explicit `create()` / `draw()` / `destroy()` (no RAII destructors), and no namespaces;
+- `snake_case` names: `get_uniform_location`, `get_model_matrix`, `add_entity`, `get_view_projection_matrix`;
+- uniforms are sent with direct `glUniform*` calls after `glUseProgram`; the standard uniform names are `MVP` and `tint`, and the fragment output is `fragColor`;
+- `Vertex` uses the lab's `Color {uint8_t r, g, b, a}`; meshes use `uint16_t` indices with `GL_UNSIGNED_SHORT`;
+- `Material` has a pure virtual `setup()` (Lab 8); `Entity` has `position`, a `glm::quat rotation`, `scale`, `parent` and a recursive `get_model_matrix()` = parent × T·R·S (Labs 6 and 8);
+- CMake lists every `.cpp` explicitly in `add_executable` (Lab 1).
+
+Where the plan below uses other names (e.g. `getComponent<T>()`), use the snake_case form.
+
 ### Step 1: GPU resource wrappers
 
 Port and extend the Phase 1 code (`Mesh`, `load_shader` and `load_program` in `main.cpp`).
 
-- **ShaderProgram**: attach/link, a cached `getUniformLocation`, `set(name, float|vec2..4|mat4|int)`. Copying is deleted (the class owns a GL handle).
-- **Mesh**: a vertex with `position, color, tex_coord, normal`. Normals are needed now even though lighting comes in Phase 3. Uses VAO/VBO/EBO with `GL_UNSIGNED_INT` indices.
-- **mesh-utils**: `loadOBJ(path)` via tinyobjloader, with vertex deduplication into an index buffer.
-- **Texture2D**: wraps `glTexImage2D` and `glGenerateMipmap`. `texture-utils::loadImage(path)` uses stb_image with a vertical flip.
-- **Sampler**: a GL sampler object with min/mag filter, wrap S/T, border color and anisotropy, all set from JSON.
+- **Shader**: the lab struct, `{ GLuint program; create(vs, fs); destroy(); get_uniform_location(name); }` built on Phase 1's `load_shader` / `load_program`.
+- **Mesh**: the lab struct (`create(vertices, indices)`, `draw()`, `destroy()`), with a vertex of `position, color, tex_coord, normal`. Normals are needed now even though lighting comes in Phase 3. `uint16_t` indices, so at most 65536 unique vertices per mesh.
+- **mesh-utils**: `load_obj(path)` via tinyobjloader, with vertex deduplication into an index buffer.
+- **Texture2D**: `create()` wraps `glTexImage2D`, plus `generate_mipmap()`, `bind()`, `destroy()`. `texture-utils::load_texture(path)` uses stb_image with a vertical flip.
+- **Sampler**: a GL sampler object; `set(parameter, value)` for min/mag filter, wrap S/T and border color, plus `set_max_anisotropy()`. Set from JSON once the asset loaders exist (Step 3).
 - _Checkpoint:_ draw a textured OBJ with a hard-coded MVP.
 
 ### Step 2: Materials and pipeline state
