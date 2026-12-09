@@ -3,12 +3,18 @@
 #include <stdio.h>
 #include <unordered_map>
 
+#include "camera.hpp"
+#include "free-camera-controller.hpp"
 #include "mesh-renderer.hpp"
+#include "movement.hpp"
 
 Component* create_component(const std::string& type) {
     // Scene-file "type" -> a function that creates that component
     static const std::unordered_map<std::string, Component* (*)()> factories = {
         {"Mesh Renderer", []() -> Component* { return new MeshRendererComponent(); }},
+        {"Camera", []() -> Component* { return new CameraComponent(); }},
+        {"Free Camera Controller", []() -> Component* { return new FreeCameraControllerComponent(); }},
+        {"Movement", []() -> Component* { return new MovementComponent(); }},
     };
     auto found = factories.find(type);
     if(found == factories.end()) {

@@ -11,6 +11,14 @@
 
 struct World;
 
+// Turns three angles (radians, around X, Y and Z) into a quaternion.
+// The right-most rotation is applied first: Z first, then X, then Y (roll, pitch, yaw).
+inline glm::quat euler_to_quaternion(glm::vec3 angles) {
+    return glm::angleAxis(angles.y, glm::vec3(0.0f, 1.0f, 0.0f)) *
+           glm::angleAxis(angles.x, glm::vec3(1.0f, 0.0f, 0.0f)) *
+           glm::angleAxis(angles.z, glm::vec3(0.0f, 0.0f, 1.0f));
+}
+
 // Something in the scene (Labs 6 and 8): a transform relative to its parent, plus a list of
 // components that say what it is (a mesh renderer makes it drawable, a camera makes it a camera...).
 // An entity with no components is an invisible group node: moving it moves all its children.

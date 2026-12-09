@@ -22,11 +22,8 @@ void Entity::deserialize(const nlohmann::json& data) {
     position = read_vec3(data, "position", position);
     scale = read_vec3(data, "scale", scale);
     if(data.contains("rotation")) {
-        // Degrees in the file, radians in glm. The right-most rotation is applied first.
-        glm::vec3 angles = glm::radians(read_vec3(data, "rotation", glm::vec3(0.0f)));
-        rotation = glm::angleAxis(angles.y, glm::vec3(0.0f, 1.0f, 0.0f)) *
-                   glm::angleAxis(angles.x, glm::vec3(1.0f, 0.0f, 0.0f)) *
-                   glm::angleAxis(angles.z, glm::vec3(0.0f, 0.0f, 1.0f));
+        // Degrees in the file, radians in glm
+        rotation = euler_to_quaternion(glm::radians(read_vec3(data, "rotation", glm::vec3(0.0f))));
     }
 
     if(data.contains("components")) {

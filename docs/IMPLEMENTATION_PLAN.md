@@ -124,9 +124,11 @@ Built on Lab 8's `Entity` / `World`:
 
 ### Step 5: Core components and simple systems
 
-- **CameraComponent** `{type: perspective|orthographic, fovY, orthoHeight, near, far}`, with `getViewMatrix()` taken from the owner's world matrix and `getProjectionMatrix(viewportSize)`.
-- **FreeCameraControllerComponent** + **System**: WASD/QE moves, the mouse looks (cursor locked while RMB is held), Shift sprints.
-- **MovementComponent** + **System**: linear and angular velocity. Gives cheap "3D motion" for spinning pickups.
+- **CameraComponent** (Lab 6's Camera as a component) `{camera_type: perspective|orthographic, fov, orthographic_height, near, far}`, with `get_view_matrix()` built with `glm::lookAt` from the owner's model matrix (the camera looks down its local -Z, up is +Y), `get_projection_matrix(viewport_size)` and Lab 6's `get_view_projection_matrix(viewport_size)`. JSON: `{"type": "Camera", "cameraType", "fovY" (degrees), "orthographicHeight", "near", "far"}`.
+- **FreeCameraControllerComponent** `{mouse_sensitivity, normal_movement_speed, run_movement_speed, pitch, yaw}` + **FreeCameraControllerSystem** (Lab 6's CameraController: `setup(window)` once, `update(world, delta_time)` every frame). Hold the LEFT mouse button to look (cursor locked); WASD moves, Q/E up/down, Shift runs, and unlike Lab 6 the keys work without holding the button. Pitch/yaw are read from the entity's rotation when the button is pressed, and the lab's direction is written back with `glm::quatLookAt`.
+- **MovementComponent** `{linear_velocity, angular_velocity}` + **MovementSystem**: constant velocities scaled by `delta_time`, the turn applied on the left like Lab 8's island. Gives cheap "3D motion" for spinning pickups. JSON: `{"type": "Movement", "linearVelocity": [...], "angularVelocity": [...] (degrees/s)}`.
+- `euler_to_quaternion()` (Z, then X, then Y) is shared by entity rotations and angular velocity.
+- _Checkpoint:_ the camera entity, its controller and the island's spin all come from `config/phase2-test.json`; `main` has no scene data left.
 
 ### Step 6: Forward renderer, the core of Phase 2
 
