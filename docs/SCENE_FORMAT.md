@@ -1,0 +1,166 @@
+# Scene file format
+
+A config file describes a window and a scene. Nothing about the scene is in the C++ code: changing this file and restarting the game changes the scene, with no recompile.
+
+```
+game [config.json]        (default: config/phase2-test.json)
+```
+
+The file is JSON. `//` and `/* */` comments are allowed. If the file has a syntax error, the game prints the line and column and stops. A misspelled asset name, component type or OpenGL enum prints a message and is skipped, so one typo doesn't crash the game.
+
+**Paths** (shaders, textures, models) are relative to the `assets/` folder, e.g. `"textures/sky.png"`. Absolute paths also work.
+
+**Angles** are in degrees in the file.
+
+## Top level
+
+```jsonc
+{
+  "window": { ... },   // the game window
+  "scene":  {
+    "assets":   { ... },  // everything that gets loaded: shaders, textures, samplers, meshes, materials
+    "renderer": { ... },  // how the forward renderer draws: clear color, sky, post-processing
+    "world":    [ ... ]   // the entities (a full scene graph)
+  }
+}
+```
+
+## `window`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `title` | string | `"SWGCG301"` | window title |
+| `size` | `[width, height]` | `[1280, 720]` | window size in pixels (ignored when fullscreen) |
+| `fullscreen` | bool | `false` | fullscreen on the main monitor at its current resolution |
+
+## `scene.assets`
+
+Every asset has a **name** (its key), and the rest of the file refers to it by that name. They are loaded in this order: shaders, textures, samplers, meshes, materials. Materials come last because they refer to the others.
+
+### `shaders`
+
+```json
+"textured": { "vs": "shaders/textured.vert", "fs": "shaders/textured.frag" }
+```
+
+### `textures`
+
+The path of an image (PNG, JPG, BMP, TGA...). It is loaded as RGBA with mipmaps.
+
+```json
+"checker": "textures/checker.png"
+```
+
+### `samplers`
+
+How a texture is filtered and wrapped. Only the listed settings change; the rest keep OpenGL's defaults.
+
+```json
+"pixel": {
+  "MAG_FILTER": "GL_NEAREST",               // GL_NEAREST | GL_LINEAR
+  "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR", // also GL_LINEAR_MIPMAP_LINEAR, GL_NEAREST, GL_LINEAR, ...
+  "WRAP_S": "GL_REPEAT",                    // GL_REPEAT | GL_MIRRORED_REPEAT | GL_CLAMP_TO_EDGE | GL_CLAMP_TO_BORDER
+  "WRAP_T": "GL_REPEAT",
+  "BORDER_COLOR": [0, 0, 0, 1],             // used by GL_CLAMP_TO_BORDER
+  "MAX_ANISOTROPY": 16                      // sharper textures at steep angles (ignored if the GPU lacks it)
+}
+```
+
+### `meshes`
+
+The path of an `.obj` file. Faces are triangulated, and faces without normals get a flat normal. At most 65536 unique vertices per mesh (16-bit indices, as in the labs).
+
+```json
+"cube": "models/cube.obj"
+```
+
+### `materials`
+
+`type` picks the kind of material. Every material has these keys:
+
+| Key | Meaning |
+|---|---|
+| `type` | `"tinted"` or `"textured"` (`"lit"` comes in Phase 3) |
+| `shader` | shader name |
+| `pipelineState` | OpenGL state used while drawing with this material (below) |
+| `transparent` | `true` = drawn after the opaque objects and the sky, sorted far to near |
+
+`tinted` adds `tint` (`[r, g, b, a]`, multiplied into the color). `textured` adds `texture` and `sampler` (names), plus `alphaThreshold`: pixels whose alpha is below it are discarded, which is used for cut-outs like grates and sprites.
+
+```json
+"glass": {
+  "type": "tinted",
+  "shader": "tinted",
+  "tint": [0.3, 0.6, 1.0, 0.4],
+  "transparent": true,
+  "pipelineState": {
+    "faceCulling":  { "enabled": true, "culledFace": "GL_BACK", "frontFace": "GL_CCW" },
+    "depthTesting": { "enabled": true, "function": "GL_LEQUAL" },
+    "blending": {
+      "enabled": true,
+      "equation": "GL_FUNC_ADD",
+      "sourceFactor": "GL_SRC_ALPHA",
+      "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA",
+      "constantColor": [0, 0, 0, 0]
+    },
+    "colorMask": [true, true, true, true],
+    "depthMask": false
+  }
+}
+```
+
+Anything left out of `pipelineState` keeps OpenGL's default: culling, depth test and blending off, depth function `GL_LESS`, all masks on. OpenGL constants are written by name (`"GL_BACK"`).
+
+## `scene.renderer`
+
+Every part is optional.
+
+```json
+"renderer": {
+  "clearColor": [0.1, 0.1, 0.15, 1.0],
+  "sky": { "mesh": "sphere", "material": "sky" },
+  "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.7, "radius": 0.3 } }
+}
+```
+
+- **`sky`**: a mesh and a material, drawn around the camera after the opaque objects. The material should use the `sky` shader, depth function `GL_LEQUAL` and `culledFace: "GL_FRONT"` (the camera is inside the sphere). Its texture is an equirectangular image (u around the horizon, v from straight down to straight up).
+- **`postprocess`**: a shader whose vertex shader is `shaders/postprocess/fullscreen.vert`. The scene is drawn into an offscreen image, and this shader copies it to the window, reading it as `uniform sampler2D tex`. `uniforms` sets float uniforms of that shader. Available effects:
+  - `postprocess/vignette.frag` (`strength`, `radius`)
+  - `postprocess/chromatic-aberration.frag` (`strength`)
+
+  Leave `postprocess` out to draw straight to the window.
+
+## `scene.world`
+
+An array of entities. Each entity's transform is **relative to its parent**, and `children` nests entities to any depth.
+
+```json
+{
+  "name": "island",
+  "position": [0, 0, 0],
+  "rotation": [0, 45, 0],
+  "scale": [1, 1, 1],
+  "components": [ { "type": "Movement", "angularVelocity": [0, 45, 0] } ],
+  "children": [ { "name": "tree", ... } ]
+}
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | `""` | for finding the entity from code |
+| `position` | `[0, 0, 0]` | translation relative to the parent |
+| `rotation` | `[0, 0, 0]` | degrees around X, Y and Z. The Z rotation is applied first, then X, then Y |
+| `scale` | `[1, 1, 1]` | |
+| `components` | `[]` | what the entity is (below). An entity with no components is an invisible group |
+| `children` | `[]` | entities that move with this one |
+
+### Components
+
+| `type` | Keys | Meaning |
+|---|---|---|
+| `"Mesh Renderer"` | `mesh`, `material` (names) | draws the entity |
+| `"Camera"` | `cameraType` (`"perspective"` / `"orthographic"`), `fovY` (degrees, default 60), `orthographicHeight` (default 10), `near` (0.1), `far` (100) | the first camera in the world is the one the renderer uses. It looks down the entity's -Z axis, with +Y up |
+| `"Free Camera Controller"` | `mouseSensitivity` (0.01 radians per pixel), `normalMovementSpeed` (1), `runMovementSpeed` (5) | hold the left mouse button to look; WASD move, Q/E up/down, Shift runs |
+| `"Movement"` | `linearVelocity` (units/s), `angularVelocity` (degrees/s) | moves and spins the entity every frame |
+
+A new component type is registered with one line in `source/common/components/component-registry.cpp`.

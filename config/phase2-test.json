@@ -1,233 +1,313 @@
 {
-    "assets": {
-        "shaders": {
-            "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
-            "textured": { "vs": "shaders/textured.vert", "fs": "shaders/textured.frag" }
-        },
-        "textures": {
-            "checker": "textures/checker.png",
-            "grate": "textures/grate.png"
-        },
-        "samplers": {
-            "pixel": {
-                "MAG_FILTER": "GL_NEAREST",
-                "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR",
-                "WRAP_S": "GL_REPEAT",
-                "WRAP_T": "GL_REPEAT"
-            },
-            "smooth": {
-                "MAG_FILTER": "GL_LINEAR",
-                "MIN_FILTER": "GL_LINEAR_MIPMAP_LINEAR",
-                "WRAP_S": "GL_REPEAT",
-                "WRAP_T": "GL_REPEAT",
-                "MAX_ANISOTROPY": 16
-            }
-        },
-        "meshes": {
-            "cube": "models/cube.obj",
-            "sphere": "models/sphere.obj"
-        },
-        "materials": {
-            "water": {
-                "type": "tinted",
-                "shader": "tinted",
-                "tint": [0.2, 0.4, 1.0, 1.0],
-                "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
-            },
-            "sand": {
-                "type": "tinted",
-                "shader": "tinted",
-                "tint": [0.95, 0.85, 0.45, 1.0],
-                "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
-            },
-            "trunk": {
-                "type": "tinted",
-                "shader": "tinted",
-                "tint": [0.5, 0.3, 0.15, 1.0],
-                "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
-            },
-            "leaf": {
-                "type": "tinted",
-                "shader": "tinted",
-                "tint": [0.2, 0.7, 0.25, 1.0],
-                "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
-            },
-            "red": {
-                "type": "tinted",
-                "shader": "tinted",
-                "tint": [0.9, 0.2, 0.2, 1.0],
-                "pipelineState": {
-                    "faceCulling": { "enabled": true },
-                    "depthTesting": { "enabled": true }
-                }
-            },
-            "checker": {
-                "type": "textured",
-                "shader": "textured",
-                "texture": "checker",
-                "sampler": "pixel",
-                "pipelineState": {
-                    "faceCulling": { "enabled": true },
-                    "depthTesting": { "enabled": true }
-                }
-            },
-            "checker_smooth": {
-                "type": "textured",
-                "shader": "textured",
-                "texture": "checker",
-                "sampler": "smooth",
-                "pipelineState": {
-                    "faceCulling": { "enabled": true },
-                    "depthTesting": { "enabled": true }
-                }
-            },
-            "grate": {
-                "type": "textured",
-                "shader": "textured",
-                "texture": "grate",
-                "sampler": "pixel",
-                "alphaThreshold": 0.5,
-                "pipelineState": {
-                    "faceCulling": { "enabled": false },
-                    "depthTesting": { "enabled": true }
-                }
-            },
-            "glass": {
-                "type": "tinted",
-                "shader": "tinted",
-                "tint": [0.3, 0.6, 1.0, 0.4],
-                "transparent": true,
-                "pipelineState": {
-                    "faceCulling": { "enabled": true },
-                    "depthTesting": { "enabled": true },
-                    "blending": {
-                        "enabled": true,
-                        "equation": "GL_FUNC_ADD",
-                        "sourceFactor": "GL_SRC_ALPHA",
-                        "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA"
-                    },
-                    "depthMask": false
-                }
-            }
-        }
+    "window": {
+        "title": "SWGCG301 Phase 2 Test Scene",
+        "size": [1280, 720],
+        "fullscreen": false
     },
-    "world": [
-        {
-            "name": "camera",
-            "position": [10, 5, 10],
-            "rotation": [-15, 45, 0],
-            "components": [
-                { "type": "Camera", "cameraType": "perspective", "fovY": 60, "near": 0.1, "far": 100 },
-                { "type": "Free Camera Controller", "mouseSensitivity": 0.01, "normalMovementSpeed": 3, "runMovementSpeed": 10 }
-            ]
-        },
-        {
-            "name": "root",
-            "children": [
-                {
-                    "name": "water",
-                    "position": [0, 0.5, 0],
-                    "scale": [10, 1, 10],
-                    "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "water" } ]
+    "scene": {
+        "assets": {
+            "shaders": {
+                "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
+                "textured": { "vs": "shaders/textured.vert", "fs": "shaders/textured.frag" },
+                "sky": { "vs": "shaders/sky.vert", "fs": "shaders/sky.frag" },
+                "vignette": { "vs": "shaders/postprocess/fullscreen.vert", "fs": "shaders/postprocess/vignette.frag" },
+                "chromatic_aberration": { "vs": "shaders/postprocess/fullscreen.vert", "fs": "shaders/postprocess/chromatic-aberration.frag" }
+            },
+            "textures": {
+                "checker": "textures/checker.png",
+                "grate": "textures/grate.png",
+                "sky": "textures/sky.png"
+            },
+            "samplers": {
+                "sky": {
+                    "MAG_FILTER": "GL_LINEAR",
+                    "MIN_FILTER": "GL_LINEAR",
+                    "WRAP_S": "GL_REPEAT",
+                    "WRAP_T": "GL_CLAMP_TO_EDGE"
                 },
-                {
-                    "name": "island",
-                    "components": [ { "type": "Movement", "angularVelocity": [0, 45, 0] } ],
-                    "children": [
-                        {
-                            "name": "sand",
-                            "position": [0, 1, 0],
-                            "scale": [2, 1, 2],
-                            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "sand" } ]
-                        },
-                        {
-                            "name": "crate",
-                            "position": [0.55, 1.75, 0.55],
-                            "rotation": [0, 20, 0],
-                            "scale": [0.5, 0.5, 0.5],
-                            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "checker" } ]
-                        },
-                        {
-                            "name": "ball",
-                            "position": [-0.55, 1.75, 0.55],
-                            "scale": [0.5, 0.5, 0.5],
-                            "components": [ { "type": "Mesh Renderer", "mesh": "sphere", "material": "checker_smooth" },
-                                { "type": "Movement", "angularVelocity": [0, 0, 120] } ]
-                        },
-                        {
-                            "name": "tree",
-                            "position": [-0.3, 0, -0.3],
-                            "children": [
-                                {
-                                    "name": "trunk",
-                                    "position": [0, 2.5, 0],
-                                    "scale": [0.5, 5, 0.5],
-                                    "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "trunk" } ]
-                                },
-                                {
-                                    "name": "leaf_1",
-                                    "position": [0, 5, 0],
-                                    "rotation": [0, 40, 40],
-                                    "children": [
-                                        {
-                                            "name": "leaf_1_mesh",
-                                            "position": [0, 1, 0],
-                                            "scale": [0.5, 2, 0.5],
-                                            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "name": "leaf_2",
-                                    "position": [0, 5, 0],
-                                    "rotation": [0, 126, 40],
-                                    "children": [
-                                        {
-                                            "name": "leaf_2_mesh",
-                                            "position": [0, 1, 0],
-                                            "scale": [0.5, 2, 0.5],
-                                            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "name": "leaf_3",
-                                    "position": [0, 5, 0],
-                                    "rotation": [0, 212, 40],
-                                    "children": [
-                                        {
-                                            "name": "leaf_3_mesh",
-                                            "position": [0, 1, 0],
-                                            "scale": [0.5, 2, 0.5],
-                                            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "name": "leaf_4",
-                                    "position": [0, 5, 0],
-                                    "rotation": [0, 298, 40],
-                                    "children": [
-                                        {
-                                            "name": "leaf_4_mesh",
-                                            "position": [0, 1, 0],
-                                            "scale": [0.5, 2, 0.5],
-                                            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
-                                        }
-                                    ]
-                                }
-                            ]
-                        }
-                    ]
+                "pixel": {
+                    "MAG_FILTER": "GL_NEAREST",
+                    "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR",
+                    "WRAP_S": "GL_REPEAT",
+                    "WRAP_T": "GL_REPEAT"
                 },
-                {
-                    "name": "glass_panel",
-                    "position": [3.5, 2.5, 3.5],
-                    "rotation": [0, 45, 0],
-                    "scale": [4, 3, 0.1],
-                    "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "glass" } ]
+                "smooth": {
+                    "MAG_FILTER": "GL_LINEAR",
+                    "MIN_FILTER": "GL_LINEAR_MIPMAP_LINEAR",
+                    "WRAP_S": "GL_REPEAT",
+                    "WRAP_T": "GL_REPEAT",
+                    "MAX_ANISOTROPY": 16
                 }
-            ]
-        }
-    ]
+            },
+            "meshes": {
+                "cube": "models/cube.obj",
+                "sphere": "models/sphere.obj",
+                "torus": "models/torus.obj"
+            },
+            "materials": {
+                "sky": {
+                    "type": "textured",
+                    "shader": "sky",
+                    "texture": "sky",
+                    "sampler": "sky",
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true, "culledFace": "GL_FRONT" },
+                        "depthTesting": { "enabled": true, "function": "GL_LEQUAL" }
+                    }
+                },
+                "water": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [0.2, 0.4, 1.0, 1.0],
+                    "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+                },
+                "sand": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [0.95, 0.85, 0.45, 1.0],
+                    "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+                },
+                "trunk": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [0.5, 0.3, 0.15, 1.0],
+                    "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+                },
+                "leaf": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [0.2, 0.7, 0.25, 1.0],
+                    "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+                },
+                "red": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [0.9, 0.2, 0.2, 1.0],
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true },
+                        "depthTesting": { "enabled": true }
+                    }
+                },
+                "checker": {
+                    "type": "textured",
+                    "shader": "textured",
+                    "texture": "checker",
+                    "sampler": "pixel",
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true },
+                        "depthTesting": { "enabled": true }
+                    }
+                },
+                "checker_smooth": {
+                    "type": "textured",
+                    "shader": "textured",
+                    "texture": "checker",
+                    "sampler": "smooth",
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true },
+                        "depthTesting": { "enabled": true }
+                    }
+                },
+                "grate": {
+                    "type": "textured",
+                    "shader": "textured",
+                    "texture": "grate",
+                    "sampler": "pixel",
+                    "alphaThreshold": 0.5,
+                    "pipelineState": {
+                        "faceCulling": { "enabled": false },
+                        "depthTesting": { "enabled": true }
+                    }
+                },
+                "glass_red": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [1.0, 0.2, 0.2, 0.4],
+                    "transparent": true,
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true },
+                        "depthTesting": { "enabled": true },
+                        "blending": { "enabled": true, "sourceFactor": "GL_SRC_ALPHA", "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA" },
+                        "depthMask": false
+                    }
+                },
+                "glass_green": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [0.2, 1.0, 0.3, 0.4],
+                    "transparent": true,
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true },
+                        "depthTesting": { "enabled": true },
+                        "blending": { "enabled": true, "sourceFactor": "GL_SRC_ALPHA", "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA" },
+                        "depthMask": false
+                    }
+                },
+                "glass": {
+                    "type": "tinted",
+                    "shader": "tinted",
+                    "tint": [0.3, 0.6, 1.0, 0.4],
+                    "transparent": true,
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true },
+                        "depthTesting": { "enabled": true },
+                        "blending": {
+                            "enabled": true,
+                            "equation": "GL_FUNC_ADD",
+                            "sourceFactor": "GL_SRC_ALPHA",
+                            "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA"
+                        },
+                        "depthMask": false
+                    }
+                }
+            }
+        },
+        "renderer": {
+            "clearColor": [0.1, 0.1, 0.15, 1.0],
+            "sky": { "mesh": "sphere", "material": "sky" },
+            "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.7, "radius": 0.3 } }
+        },
+        "world": [
+            {
+                "name": "camera",
+                "position": [10, 5, 10],
+                "rotation": [-15, 45, 0],
+                "components": [
+                    { "type": "Camera", "cameraType": "perspective", "fovY": 60, "near": 0.1, "far": 100 },
+                    { "type": "Free Camera Controller", "mouseSensitivity": 0.01, "normalMovementSpeed": 3, "runMovementSpeed": 10 }
+                ]
+            },
+            {
+                "name": "root",
+                "children": [
+                    {
+                        "name": "water",
+                        "position": [0, 0.5, 0],
+                        "scale": [10, 1, 10],
+                        "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "water" } ]
+                    },
+                    {
+                        "name": "island",
+                        "components": [ { "type": "Movement", "angularVelocity": [0, 45, 0] } ],
+                        "children": [
+                            {
+                                "name": "sand",
+                                "position": [0, 1, 0],
+                                "scale": [2, 1, 2],
+                                "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "sand" } ]
+                            },
+                            {
+                                "name": "crate",
+                                "position": [0.55, 1.75, 0.55],
+                                "rotation": [0, 20, 0],
+                                "scale": [0.5, 0.5, 0.5],
+                                "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "checker" } ]
+                            },
+                            {
+                                "name": "ball",
+                                "position": [-0.55, 1.75, 0.55],
+                                "scale": [0.5, 0.5, 0.5],
+                                "components": [ { "type": "Mesh Renderer", "mesh": "sphere", "material": "checker_smooth" },
+                                    { "type": "Movement", "angularVelocity": [0, 0, 120] } ]
+                            },
+                            {
+                                "name": "tree",
+                                "position": [-0.3, 0, -0.3],
+                                "children": [
+                                    {
+                                        "name": "trunk",
+                                        "position": [0, 2.5, 0],
+                                        "scale": [0.5, 5, 0.5],
+                                        "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "trunk" } ]
+                                    },
+                                    {
+                                        "name": "leaf_1",
+                                        "position": [0, 5, 0],
+                                        "rotation": [0, 40, 40],
+                                        "children": [
+                                            {
+                                                "name": "leaf_1_mesh",
+                                                "position": [0, 1, 0],
+                                                "scale": [0.5, 2, 0.5],
+                                                "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "name": "leaf_2",
+                                        "position": [0, 5, 0],
+                                        "rotation": [0, 126, 40],
+                                        "children": [
+                                            {
+                                                "name": "leaf_2_mesh",
+                                                "position": [0, 1, 0],
+                                                "scale": [0.5, 2, 0.5],
+                                                "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "name": "leaf_3",
+                                        "position": [0, 5, 0],
+                                        "rotation": [0, 212, 40],
+                                        "children": [
+                                            {
+                                                "name": "leaf_3_mesh",
+                                                "position": [0, 1, 0],
+                                                "scale": [0.5, 2, 0.5],
+                                                "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "name": "leaf_4",
+                                        "position": [0, 5, 0],
+                                        "rotation": [0, 298, 40],
+                                        "children": [
+                                            {
+                                                "name": "leaf_4_mesh",
+                                                "position": [0, 1, 0],
+                                                "scale": [0.5, 2, 0.5],
+                                                "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "leaf" } ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "name": "torus",
+                        "position": [-3, 2.5, 1.5],
+                        "scale": [1.5, 1.5, 1.5],
+                        "components": [
+                            { "type": "Mesh Renderer", "mesh": "torus", "material": "checker" },
+                            { "type": "Movement", "angularVelocity": [40, 90, 0] }
+                        ]
+                    },
+                    {
+                        "name": "glass_panel_red",
+                        "position": [6.0, 2.2, 5.0],
+                        "rotation": [0, 45, 0],
+                        "scale": [2, 2, 0.1],
+                        "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "glass_red" } ]
+                    },
+                    {
+                        "name": "glass_panel",
+                        "position": [3.5, 2.5, 3.5],
+                        "rotation": [0, 45, 0],
+                        "scale": [4, 3, 0.1],
+                        "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "glass" } ]
+                    },
+                    {
+                        "name": "glass_panel_green",
+                        "position": [1.2, 3.2, 3.2],
+                        "rotation": [0, 45, 0],
+                        "scale": [2.5, 2.5, 0.1],
+                        "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "glass_green" } ]
+                    }
+                ]
+            }
+        ]
+    }
 }

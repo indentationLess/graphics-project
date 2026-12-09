@@ -132,86 +132,67 @@ Built on Lab 8's `Entity` / `World`:
 
 ### Step 6: Forward renderer, the core of Phase 2
 
-Each frame:
+`ForwardRenderer` (`systems/forward-renderer.{hpp,cpp}`): `initialize(config)` once, `render(world, framebuffer_size)` every frame, `destroy()` at the end. Each frame:
 
-1. Collect the first `CameraComponent` and every `MeshRendererComponent`. Split them into **opaque** and **transparent** commands `{localToWorld, center, mesh, material}`.
+1. Collect the first `CameraComponent` and every `MeshRendererComponent`. Split them into **opaque** and **transparent** `RenderCommand`s `{local_to_world, center, mesh, material}` using `material->transparent`.
 2. Sort transparent commands **far to near** by projecting the center onto the camera's forward vector.
-3. If post-processing is on, bind the offscreen FBO (color texture + depth renderbuffer, resized on window resize).
-4. Clear (with `glColorMask(true…)` and `glDepthMask(true)` forced first, or the clear can silently fail).
-5. Draw opaque objects: `material->setup()`, then set `transform = VP * M`, then `mesh->draw()`.
-6. **Sky:** a sphere mesh centered on the camera, `depthFunc LEQUAL`, front-face culling (we're inside it), and the vertex shader writes `gl_Position = pos.xyww` so the sky sits at the far plane. Uses an equirectangular sky texture.
-7. Draw transparent objects (blending on, depth mask off).
-8. **Post-process:** bind the default FB and draw a fullscreen triangle with the post shader, sampling the FBO color texture. Phase 2 effect: a **vignette** or **chromatic aberration** set in JSON.
+3. If post-processing is on, bind the offscreen framebuffer: a `GL_RGBA8` color texture and a `GL_DEPTH_COMPONENT24` depth texture, recreated whenever the window size changes.
+4. Clear, with `glColorMask` and `glDepthMask` forced on first (otherwise the clear silently fails after a transparent material).
+5. Draw opaque objects: `material->setup()`, then `MVP = VP * M`, then `mesh->draw()`.
+6. **Sky:** a sphere mesh centered on the camera, drawn with a normal material whose pipeline state is `depthTesting.function = GL_LEQUAL` and `faceCulling.culledFace = GL_FRONT` (we're inside it). `sky.vert` writes `gl_Position = pos.xyww` so the sky sits exactly at depth 1.0; `sky.frag` turns the view direction into equirectangular UVs (`u` from `atan(x, -z)`, `v` from `asin(y)`) and samples with `textureLod(..., 0)` so the `u` wrap-around behind the camera leaves no seam.
+7. Draw transparent objects (their materials turn blending on and depth writing off).
+8. **Post-process:** bind the default framebuffer and draw one full-screen triangle (an empty VAO, corners from `gl_VertexID`) with the post shader reading the color texture through a linear, clamp-to-edge sampler. Shipped effects: `postprocess/vignette.frag` (`strength`, `radius`) and `postprocess/chromatic-aberration.frag` (`strength`).
 
-- Renderer settings come from the JSON `"systems"` block: `{ "sky": {"material": "sky"}, "postprocess": "shaders/postprocess/vignette.frag" }`.
+- Renderer settings come from the scene file's `"renderer"` block: `{ "clearColor": [...], "sky": {"mesh": "sphere", "material": "sky"}, "postprocess": {"shader": "vignette", "uniforms": {"strength": 0.7, "radius": 0.3}} }`. The sky's texture, shader, sampler and pipeline state are an ordinary material; the post shader is an ordinary shader asset, and `"uniforms"` sets its float uniforms.
+- `assets/textures/sky.png` is generated (gradient, sun, wrap-around clouds), so no outside art is needed in Phase 2.
 - Write the renderer so it can draw **any camera into any render target**. The game needs this anyway for post-processing, and it is what makes the "enemy vision" option in section 4.3 possible.
+- _Checkpoint:_ three overlapping colored glass panels listed nearest-first in the file render identically to the same panels listed farthest-first (and differently with the sort removed); vignette and chromatic aberration swap by changing one shader name.
 
 ### Step 7: Scene file format
 
+The full reference is `docs/SCENE_FORMAT.md`. Layout:
+
 ```jsonc
 {
-  "window": {
-    "title": "Untitled Shooter",
-    "size": [1280, 720],
-    "fullscreen": false,
-  },
+  "window": { "title": "Untitled Shooter", "size": [1280, 720], "fullscreen": false },
   "scene": {
     "renderer": {
-      "sky": "textures/sky.jpg",
-      "postprocess": "shaders/postprocess/vignette.frag",
+      "clearColor": [0.1, 0.1, 0.15, 1.0],
+      "sky": { "mesh": "sphere", "material": "sky" },
+      "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.7, "radius": 0.3 } }
     },
     "assets": {
-      "shaders": {
-        "textured": {
-          "vs": "shaders/textured.vert",
-          "fs": "shaders/textured.frag",
-        },
-      },
-      "textures": { "wall": "textures/wall_albedo.png" },
-      "samplers": {
-        "pixel": {
-          "MAG_FILTER": "GL_NEAREST",
-          "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR",
-        },
-      },
-      "meshes": { "pillar": "models/pillar.obj" },
+      "shaders":   { "textured": { "vs": "shaders/textured.vert", "fs": "shaders/textured.frag" } },
+      "textures":  { "wall": "textures/wall_albedo.png" },
+      "samplers":  { "pixel": { "MAG_FILTER": "GL_NEAREST", "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR" } },
+      "meshes":    { "pillar": "models/pillar.obj" },
       "materials": {
         "wall": {
-          "type": "textured",
-          "shader": "textured",
-          "texture": "wall",
-          "sampler": "pixel",
-          "pipelineState": {
-            "faceCulling": { "enabled": true },
-            "depthTesting": { "enabled": true },
-          },
-        },
-      },
+          "type": "textured", "shader": "textured", "texture": "wall", "sampler": "pixel",
+          "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+        }
+      }
     },
     "world": [
       {
         "name": "player",
         "position": [0, 1.6, 0],
-        "components": [
-          { "type": "Camera", "fovY": 90 },
-          { "type": "Free Camera Controller" },
-        ],
+        "components": [ { "type": "Camera", "fovY": 90 }, { "type": "Free Camera Controller" } ],
         "children": [
-          {
-            "name": "gun",
-            "position": [0.3, -0.25, -0.5],
-            "components": [
-              { "type": "Mesh Renderer", "mesh": "shotgun", "material": "gun" },
-            ],
-          },
-        ],
-      },
-    ],
-  },
+          { "name": "gun", "position": [0.3, -0.25, -0.5],
+            "components": [ { "type": "Mesh Renderer", "mesh": "shotgun", "material": "gun" } ] }
+        ]
+      }
+    ]
+  }
 }
 ```
 
 The gun as a child of the camera demonstrates the scene graph requirement, and the game uses it directly.
+
+- The file may contain `//` and `/* */` comments. A syntax error prints its line and column; a missing block (`scene`, `renderer`, `assets`...) is simply empty.
+- Paths are relative to `assets/`; angles are in degrees.
+- _Checkpoint:_ `config/phase2-test.json` uses this layout, with 3 OBJ models (cube, sphere, torus), and the window title, size and fullscreen come from the file.
 
 ### Step 8: Application and states
 

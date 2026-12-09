@@ -25,6 +25,7 @@ add_executable(game
    source/common/ecs/world.cpp
    source/common/components/component-registry.cpp
    source/common/systems/free-camera-controller.cpp
+   source/common/systems/forward-renderer.cpp
    vendor/glad/src/gl.c
 )
 target_include_directories(game PRIVATE

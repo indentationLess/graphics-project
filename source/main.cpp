@@ -1,7 +1,6 @@
-// Phase 2, Step 5 checkpoint: Lab 8's island, fully described by the config file, including
-// the camera (a Camera component on an entity), its free-fly controller and the island's spin
-// (a Movement component). Nothing about the scene is hard-coded here anymore.
-// Temporary: Step 6 moves the drawing into the forward renderer, Step 8 replaces this with the application.
+// Phase 2, Step 7 checkpoint: everything comes from the config file (see docs/SCENE_FORMAT.md):
+// the window ("window") and the scene ("scene": renderer settings, assets and the world).
+// Temporary: Step 8 moves this into the Application and its states.
 //
 // Usage: game [config.json]   (defaults to config/phase2-test.json)
 // Controls: hold the LEFT mouse button to look around, WASD to move, Q/E up/down,
@@ -9,38 +8,54 @@
 
 #include <stdio.h>
 #include <fstream>
+#include <string>
 
 // We must include GLAD before GLFW
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
 #include <nlohmann/json.hpp>
 
 #include "common/asset-loader.hpp"
-#include "common/components/camera.hpp"
-#include "common/components/mesh-renderer.hpp"
+#include "common/deserialize-utils.hpp"
 #include "common/ecs/world.hpp"
+#include "common/systems/forward-renderer.hpp"
 #include "common/systems/free-camera-controller.hpp"
 #include "common/systems/movement.hpp"
 
-#define WINDOW_W 1280
-#define WINDOW_H 720
+// Reads a config file into `config`. // and /* */ comments are allowed.
+// On a syntax error it prints where the error is (line and column) and returns false.
+bool load_config(const char* path, nlohmann::json& config) {
+    std::ifstream file(path);
+    if(!file) {
+        printf("Couldn't open %s\n", path);
+        return false;
+    }
+    try {
+        config = nlohmann::json::parse(file, nullptr, true, /*ignore_comments=*/true);
+    } catch(const nlohmann::json::parse_error& error) {
+        printf("%s is not valid JSON: %s\n", path, error.what());
+        return false;
+    }
+    return true;
+}
 
 int main(int argc, char** argv) {
     const char* config_path = argc > 1 ? argv[1] : CONFIG_DIR "phase2-test.json";
 
-    // Read the JSON file before opening a window, so a broken file fails fast
-    std::ifstream file(config_path);
-    if(!file) {
-        printf("Couldn't open %s\n", config_path);
-        return 1;
-    }
-    nlohmann::json config = nlohmann::json::parse(file, nullptr, false);
-    if(config.is_discarded()) {
-        printf("%s is not valid JSON\n", config_path);
-        return 1;
-    }
+    // Read the config before opening a window, so a broken file fails fast
+    nlohmann::json config;
+    if(!load_config(config_path, config)) return 1;
+
+    // Window settings: { "title": "...", "size": [width, height], "fullscreen": false }
+    nlohmann::json window_config = config.value("window", nlohmann::json::object());
+    std::string title = window_config.value("title", "SWGCG301");
+    glm::ivec2 window_size = glm::ivec2(read_vec2(window_config, "size", glm::vec2(1280, 720)));
+    bool fullscreen = window_config.value("fullscreen", false);
+    if(!config.contains("scene")) printf("%s has no \"scene\" block, so the scene will be empty\n", config_path);
+    // A copy that is an empty object when "scene" is missing: reading a missing key from it
+    // (scene["assets"]) then gives null, which every deserialize function skips
+    nlohmann::json scene = config.value("scene", nlohmann::json::object());
 
     //  Startup
     if(!glfwInit()) {
@@ -53,7 +68,14 @@ int main(int argc, char** argv) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
-    GLFWwindow* window = glfwCreateWindow(WINDOW_W, WINDOW_H, "SWGCG301 Phase 2 - Step 5", NULL, NULL);
+    // Fullscreen: use the main monitor at its current resolution
+    GLFWmonitor* monitor = NULL;
+    if(fullscreen) {
+        monitor = glfwGetPrimaryMonitor();
+        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+        window_size = glm::ivec2(mode->width, mode->height);
+    }
+    GLFWwindow* window = glfwCreateWindow(window_size.x, window_size.y, title.c_str(), monitor, NULL);
     if(!window) {
         printf("Failed to create Window\n");
         glfwTerminate();
@@ -68,18 +90,13 @@ int main(int argc, char** argv) {
     }
 
     // Assets first: the components look their mesh/material up by name while being deserialized
-    deserialize_all_assets(config["assets"]);
+    deserialize_all_assets(scene["assets"]);
     World world;
-    world.deserialize(config["world"]);
+    world.deserialize(scene["world"]);
     printf("Loaded %zu entities\n", world.entities.size());
 
-    // The first camera in the world is the one we look through
-    CameraComponent* camera = nullptr;
-    for(Entity* entity : world.entities) {
-        camera = entity->get_component<CameraComponent>();
-        if(camera) break;
-    }
-    if(!camera) printf("The world has no entity with a Camera component, so nothing can be drawn\n");
+    ForwardRenderer renderer;
+    renderer.initialize(scene["renderer"]);
 
     FreeCameraControllerSystem camera_controller;
     camera_controller.setup(window); // once
@@ -104,35 +121,8 @@ int main(int argc, char** argv) {
         int framebuffer_w, framebuffer_h;
         glfwGetFramebufferSize(window, &framebuffer_w, &framebuffer_h);
         if(framebuffer_w == 0 || framebuffer_h == 0) continue; // minimized: nothing to draw into
-        glViewport(0, 0, framebuffer_w, framebuffer_h);
 
-        // The masks also control glClear: the glass material leaves the depth mask off,
-        // so without this the depth buffer would never be cleared again
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glDepthMask(GL_TRUE);
-        glClearColor(0.90f, 0.95f, 1.00f, 1.00f);
-        glClearDepth(1.0);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-        if(!camera) {
-            glfwSwapBuffers(window);
-            continue;
-        }
-        // Camera matrix once per frame, the same VP for every object
-        glm::mat4 VP = camera->get_view_projection_matrix(glm::vec2(framebuffer_w, framebuffer_h));
-
-        // Lab 8's draw loop. Entities are drawn in file order, which puts the glass last;
-        // the forward renderer (Step 6) will sort opaque/transparent itself.
-        for(Entity* entity : world.entities) {
-            MeshRendererComponent* renderer = entity->get_component<MeshRendererComponent>();
-            if(!renderer || !renderer->mesh || !renderer->material) continue; // group nodes are not drawn
-
-            renderer->material->setup();
-            glm::mat4 M = entity->get_model_matrix();
-            glm::mat4 MVP = VP * M;
-            glUniformMatrix4fv(renderer->material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
-            renderer->mesh->draw();
-        }
+        renderer.render(&world, glm::ivec2(framebuffer_w, framebuffer_h));
 
         world.delete_marked_entities();
         glfwSwapBuffers(window);
@@ -140,6 +130,7 @@ int main(int argc, char** argv) {
 
     //  Clean up: give the cursor back, then entities first (their components point to assets), then the assets
     camera_controller.exit();
+    renderer.destroy();
     world.clear();
     clear_all_assets();
 
