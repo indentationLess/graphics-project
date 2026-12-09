@@ -6,6 +6,8 @@ A config file describes a window and a scene. Nothing about the scene is in the 
 game [config.json]        (default: config/phase2-test.json)
 ```
 
+While the game runs, saving the file reloads the scene (or press F5, which also picks up changed shaders, textures and models). The camera stays where it was. If the saved file has a syntax error, the game prints it and keeps the current scene.
+
 The file is JSON. `//` and `/* */` comments are allowed. If the file has a syntax error, the game prints the line and column and stops. A misspelled asset name, component type or OpenGL enum prints a message and is skipped, so one typo doesn't crash the game.
 
 **Paths** (shaders, textures, models) are relative to the `assets/` folder, e.g. `"textures/sky.png"`. Absolute paths also work.

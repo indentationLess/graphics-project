@@ -25,8 +25,8 @@
 source/
   main.cpp                      # picks the config file, runs Application
   common/
-    application.{hpp,cpp}       # window, main loop, state switching, input
-    input/{keyboard,mouse}.hpp
+    application.{hpp,cpp}       # window, main loop, state switching, live reload
+    input/keyboard.hpp          # (mouse.hpp when the player controller needs it)
     shader/shader.{hpp,cpp}
     mesh/{mesh.hpp, mesh-utils.cpp}       # OBJ loading
     texture/{texture2d,sampler,texture-utils}.{hpp,cpp}
@@ -196,15 +196,20 @@ The gun as a child of the camera demonstrates the scene graph requirement, and t
 
 ### Step 8: Application and states
 
-- The `Application` owns the window, input and a `State` stack: `onInitialize / onDraw(dt) / onDestroy`, plus a `changeState(name)` that runs at the start of the next frame.
-- **PlayState** = load assets, then deserialize the world, then each frame run the systems in order: input, controllers, movement, renderer.
+- **`Application`** (`common/application.{hpp,cpp}`) owns the window (from the config's `"window"`), the config, a `Keyboard` (`common/input/keyboard.hpp`: `is_pressed`, `just_pressed`, `just_released`) and the game loop. It holds named states: `register_state<T>("name")`, then `change_state("name")`, which takes effect at the start of the next frame so a state never destroys itself mid-frame.
+- **`State`**: `on_initialize()`, `on_draw(delta_time)`, `on_destroy()`, and `on_reload()` (default: destroy, then initialize).
+- **`PlayState`** (`states/play-state.{hpp,cpp}`): load the assets, deserialize the world, set up the renderer; each frame run the systems in order (camera controller, movement, renderer).
+- `main.cpp` only picks the config file, registers the states and calls `run`.
+- **Live reload:** F5, or saving the config file (checked twice a second), re-reads the file and reloads the current state, including shaders, textures and models. A file with a syntax error is reported and the running scene is kept. `PlayState` keeps the camera's position and rotation across a reload. The frame after loading gets `delta_time = 0` so nothing jumps.
+- Keys for every state: ESC quits, F5 reloads.
+- _Checkpoint:_ editing `config/phase2-test.json` while the game runs updates the scene within half a second, from the same viewpoint.
 
 ### Phase 2 definition of done
 
-- [ ] `./game config/phase2-test.json` opens a scene with at least 3 OBJ models, both tinted and textured materials, a parent/child hierarchy, at least 1 transparent object sorted correctly, a sky and one post effect.
-- [ ] Editing the JSON (e.g. moving an entity or swapping a sampler to `GL_NEAREST`) changes the scene with **no recompile**.
-- [ ] Free camera navigation works, and ESC returns to the menu or quits.
-- [ ] Every class has short doc comments (graded).
+- [x] `./game config/phase2-test.json` opens a scene with at least 3 OBJ models, both tinted and textured materials, a parent/child hierarchy, at least 1 transparent object sorted correctly, a sky and one post effect.
+- [x] Editing the JSON (e.g. moving an entity or swapping a sampler to `GL_NEAREST`) changes the scene with **no recompile** (and, with live reload, without restarting).
+- [x] Free camera navigation works, and ESC quits (there is no menu yet).
+- [x] Every class has short doc comments (graded).
 
 ---
 

@@ -178,6 +178,11 @@ void ForwardRenderer::destroy() {
     if(fullscreen_vertex_array) glDeleteVertexArrays(1, &fullscreen_vertex_array);
     fullscreen_vertex_array = 0;
     postprocess_enabled = false;
+    // Back to the defaults, so initialize() can be called again (live reload) without
+    // keeping settings that were removed from the file
+    postprocess_material.shader = nullptr;
+    postprocess_uniforms.clear();
+    clear_color = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
     sky_mesh = nullptr;
     sky_material = nullptr;
 }

@@ -15,6 +15,8 @@ add_subdirectory(vendor/glfw EXCLUDE_FROM_ALL)
 # Added a new .cpp file? Add it to this list, CMake only compiles files it knows about.
 add_executable(game
    source/main.cpp
+   source/common/application.cpp
+   source/states/play-state.cpp
    source/common/shader/shader.cpp
    source/common/mesh/mesh-utils.cpp
    source/common/texture/texture-utils.cpp
