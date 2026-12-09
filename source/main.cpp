@@ -1,0 +1,16 @@
+// Starts the game: picks the config file and runs the application in its first state.
+//
+// Usage: game [config.json]   (defaults to config/phase2-test.json; format: docs/SCENE_FORMAT.md)
+// Controls: hold the LEFT mouse button to look around, WASD to move, Q/E up/down, Shift to run,
+//           F5 reloads the config file (saving it also reloads), ESC quits.
+
+#include "common/application.hpp"
+#include "states/play-state.hpp"
+
+int main(int argc, char** argv) {
+    const char* config_path = argc > 1 ? argv[1] : CONFIG_DIR "phase2-test.json";
+
+    Application application;
+    application.register_state<PlayState>("play");
+    return application.run(config_path, "play");
+}

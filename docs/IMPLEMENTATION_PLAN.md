@@ -25,8 +25,8 @@
 source/
   main.cpp                      # picks the config file, runs Application
   common/
-    application.{hpp,cpp}       # window, main loop, state switching, input
-    input/{keyboard,mouse}.hpp
+    application.{hpp,cpp}       # window, main loop, state switching, live reload
+    input/keyboard.hpp          # (mouse.hpp when the player controller needs it)
     shader/shader.{hpp,cpp}
     mesh/{mesh.hpp, mesh-utils.cpp}       # OBJ loading
     texture/{texture2d,sampler,texture-utils}.{hpp,cpp}
@@ -67,140 +67,149 @@ tools/                          # all offline; outputs are committed, so buildin
 
 Goal: a scene fully described by JSON, built from ECS entities, drawn by a forward renderer with sky and post-processing, and explored with a free camera.
 
+### Code conventions: follow the labs (`docs/Labs`)
+
+Everything in this plan is written in the style the labs teach, so the code matches what was covered and is easy to explain at the discussion:
+
+- plain `struct`s that own GL handles, with explicit `create()` / `draw()` / `destroy()` (no RAII destructors), and no namespaces;
+- `snake_case` names: `get_uniform_location`, `get_model_matrix`, `add_entity`, `get_view_projection_matrix`;
+- uniforms are sent with direct `glUniform*` calls after `glUseProgram`; the standard uniform names are `MVP` and `tint`, and the fragment output is `fragColor`;
+- `Vertex` uses the lab's `Color {uint8_t r, g, b, a}`; meshes use `uint16_t` indices with `GL_UNSIGNED_SHORT`;
+- `Material` has a pure virtual `setup()` (Lab 8); `Entity` has `position`, a `glm::quat rotation`, `scale`, `parent` and a recursive `get_model_matrix()` = parent × T·R·S (Labs 6 and 8);
+- CMake lists every `.cpp` explicitly in `add_executable` (Lab 1).
+
+Where the plan below uses other names (e.g. `getComponent<T>()`), use the snake_case form.
+
 ### Step 1: GPU resource wrappers
 
 Port and extend the Phase 1 code (`Mesh`, `load_shader` and `load_program` in `main.cpp`).
 
-- **ShaderProgram**: attach/link, a cached `getUniformLocation`, `set(name, float|vec2..4|mat4|int)`. Copying is deleted (the class owns a GL handle).
-- **Mesh**: a vertex with `position, color, tex_coord, normal`. Normals are needed now even though lighting comes in Phase 3. Uses VAO/VBO/EBO with `GL_UNSIGNED_INT` indices.
-- **mesh-utils**: `loadOBJ(path)` via tinyobjloader, with vertex deduplication into an index buffer.
-- **Texture2D**: wraps `glTexImage2D` and `glGenerateMipmap`. `texture-utils::loadImage(path)` uses stb_image with a vertical flip.
-- **Sampler**: a GL sampler object with min/mag filter, wrap S/T, border color and anisotropy, all set from JSON.
+- **Shader**: the lab struct, `{ GLuint program; create(vs, fs); destroy(); get_uniform_location(name); }` built on Phase 1's `load_shader` / `load_program`.
+- **Mesh**: the lab struct (`create(vertices, indices)`, `draw()`, `destroy()`), with a vertex of `position, color, tex_coord, normal`. Normals are needed now even though lighting comes in Phase 3. `uint16_t` indices, so at most 65536 unique vertices per mesh.
+- **mesh-utils**: `load_obj(path)` via tinyobjloader, with vertex deduplication into an index buffer.
+- **Texture2D**: `create()` wraps `glTexImage2D`, plus `generate_mipmap()`, `bind()`, `destroy()`. `texture-utils::load_texture(path)` uses stb_image with a vertical flip.
+- **Sampler**: a GL sampler object; `set(parameter, value)` for min/mag filter, wrap S/T and border color, plus `set_max_anisotropy()`. Set from JSON once the asset loaders exist (Step 3).
 - _Checkpoint:_ draw a textured OBJ with a hard-coded MVP.
 
 ### Step 2: Materials and pipeline state
 
-- **PipelineState** `{faceCulling{enabled, face, frontFace}, depthTesting{enabled, func}, blending{enabled, equation, src, dst, constantColor}, colorMask, depthMask}`, with `setup()` that issues the GL calls and `deserialize(json)`.
-- **Material** (abstract): `shader*`, `PipelineState`, `bool transparent`, and virtual `setup()` / `deserialize()`.
-  - **TintedMaterial**: plus `vec4 tint`.
-  - **TexturedMaterial**: plus `Texture2D*`, `Sampler*`, `alphaThreshold` (for alpha-tested sprites and decals).
-- Factory: `"type": "tinted" | "textured" | "lit"` creates the matching class.
+- **PipelineState** `{face_culling{enabled, culled_face, front_face}, depth_testing{enabled, function}, blending{enabled, equation, source_factor, destination_factor, constant_color}, color_mask, depth_mask}`, with `setup()` that issues the GL calls and `deserialize(json)`. JSON keys are camelCase and GL enums are written by name (`"culledFace": "GL_BACK"`), read by `read_gl_enum` in `deserialize-utils.hpp`.
+- **Material** (Lab 8, abstract): `Shader* shader`, `PipelineState pipeline_state`, `bool transparent`, pure virtual `setup()`, virtual `deserialize()`, `get_uniform_location()`, virtual destructor.
+  - **TintedMaterial** (Lab 8's StandardMaterial): plus `vec4 tint`. Its `setup()` applies the pipeline state, uses the shader and sends `tint`.
+  - **TexturedMaterial** (extends TintedMaterial): plus `Texture2D*`, `Sampler*`, `alpha_threshold` (for alpha-tested sprites and decals; the shader `discard`s below it). Texture and sampler go on unit 0.
+- Factory: `create_material("tinted" | "textured" | "lit")` creates the matching class.
+- Asset names in the material JSON (`"shader"`, `"texture"`, `"sampler"`) are resolved by the asset loaders in Step 3.
+- _Checkpoint:_ `config/step2-materials.json` draws an opaque tinted cube, a textured cube, an alpha-tested grate and a blended glass panel.
 
 ### Step 3: Asset loaders
 
-- `AssetLoader<T>` template singleton: `std::unordered_map<std::string, T*>`, with `deserialize(json)`, `get(name)` and `clear()`.
-- Specialized for `ShaderProgram`, `Texture2D`, `Sampler`, `Mesh` and `Material`. Materials load last because they reference the others by name.
+- `AssetLoader<T>`: one loader per type (all members static), holding `std::unordered_map<std::string, T*> assets`, with `deserialize(json)`, `add(name, asset)`, `get(name)` (prints a message and returns nullptr for an unknown name) and `clear()`.
+- Each asset reads its own entry with a `deserialize(json)` member, as the project document asks: `Shader` (`{"vs", "fs"}`), `Texture2D` and `Mesh` (a path string), `Sampler` (`{"MAG_FILTER", "MIN_FILTER", "WRAP_S", "WRAP_T", "BORDER_COLOR", "MAX_ANISOTROPY"}`). `AssetLoader<Material>` is specialized: the entry's `"type"` picks the class through `create_material()`.
+- Materials find their `"shader"`, `"texture"` and `"sampler"` through `AssetLoader<T>::get()`, so `deserialize_all_assets()` loads shaders, textures, samplers, meshes, then materials last. `clear_all_assets()` frees them all (materials first).
+- File paths in scene files are relative to the `assets/` folder (`"textures/wall.png"`), resolved by `asset_path()`.
 - The JSON `"assets"` block is loaded once per state enter and cleared on exit.
+- _Checkpoint:_ `config/phase2-test.json` loads 2 shaders, 2 textures, 2 samplers, 2 meshes (cube, sphere) and 5 materials; a typo in a name prints a message instead of crashing.
 
 ### Step 4: ECS core
 
-- **Transform** `{position, rotation (euler, degrees in JSON), scale}` with `toMat4()`.
-- **Entity** `{name, parent*, localTransform, vector<Component*>, World*}`, with `getLocalToWorldMatrix()` (walks up through the parents), `addComponent<T>()`, `getComponent<T>()` and `deleteComponent<T>()`.
-- **Component** (abstract) `{Entity* owner}`, with `virtual deserialize(json)` and a static `getID()` string used for the type registry.
-- **World**: owns the entities. `add()`, `markForRemoval()` and `deleteMarkedEntities()`, so enemies can die mid-frame safely. `deserialize(json, parent)` recurses into `"children"` for a full scene graph.
-- Component registry: `"type": "Camera"` maps to a factory lambda, which keeps the deserializer open to new components.
+Built on Lab 8's `Entity` / `World`:
+
+- **Entity** `{name, world*, parent*, position, glm::quat rotation, scale, vector<Component*> components}`. `get_model_matrix()` is Lab 8's recursive `parent->get_model_matrix() * T*R*S`. `add_component<T>()`, `get_component<T>()` (dynamic_cast) and `delete_component<T>()`; the entity deletes its components.
+- **Component** (abstract) `{Entity* owner}`, with `virtual deserialize(json)` and a virtual destructor.
+- **World** (Lab 8): `vector<Entity*> entities`, `add_entity()`, `remove_entity()` (children are adopted by the grandparent, with the lab's delete/erase bug fixed), plus `mark_for_removal()` and `delete_marked_entities()` so enemies can die mid-frame safely, and `clear()`. `deserialize(json, parent)` recurses into `"children"` for a full scene graph.
+- Entity JSON: `{"name", "position", "rotation" (degrees, applied Z, then X, then Y), "scale", "components": [...], "children": [...]}`.
+- Component registry: `create_component("Mesh Renderer")` looks the `"type"` up in a table of factory functions (`components/component-registry.cpp`); adding a component type is one line there.
+- **MeshRendererComponent** `{Mesh*, Material*}`, resolved through the AssetLoaders, is done here (not in Step 5) so the checkpoint has something to draw.
+- _Checkpoint:_ the `"world"` block of `config/phase2-test.json` is Lab 8's island (water, island, sand, tree with 4 leaves, plus a textured crate, a sphere and a glass panel), 17 entities, loaded from JSON and drawn with Lab 8's draw loop.
 
 ### Step 5: Core components and simple systems
 
-- **CameraComponent** `{type: perspective|orthographic, fovY, orthoHeight, near, far}`, with `getViewMatrix()` taken from the owner's world matrix and `getProjectionMatrix(viewportSize)`.
-- **MeshRendererComponent** `{Mesh*, Material*}`, resolved through the AssetLoaders.
-- **FreeCameraControllerComponent** + **System**: WASD/QE moves, the mouse looks (cursor locked while RMB is held), Shift sprints.
-- **MovementComponent** + **System**: linear and angular velocity. Gives cheap "3D motion" for spinning pickups.
+- **CameraComponent** (Lab 6's Camera as a component) `{camera_type: perspective|orthographic, fov, orthographic_height, near, far}`, with `get_view_matrix()` built with `glm::lookAt` from the owner's model matrix (the camera looks down its local -Z, up is +Y), `get_projection_matrix(viewport_size)` and Lab 6's `get_view_projection_matrix(viewport_size)`. JSON: `{"type": "Camera", "cameraType", "fovY" (degrees), "orthographicHeight", "near", "far"}`.
+- **FreeCameraControllerComponent** `{mouse_sensitivity, normal_movement_speed, run_movement_speed, pitch, yaw}` + **FreeCameraControllerSystem** (Lab 6's CameraController: `setup(window)` once, `update(world, delta_time)` every frame). Hold the LEFT mouse button to look (cursor locked); WASD moves, Q/E up/down, Shift runs, and unlike Lab 6 the keys work without holding the button. Pitch/yaw are read from the entity's rotation when the button is pressed, and the lab's direction is written back with `glm::quatLookAt`.
+- **MovementComponent** `{linear_velocity, angular_velocity}` + **MovementSystem**: constant velocities scaled by `delta_time`, the turn applied on the left like Lab 8's island. Gives cheap "3D motion" for spinning pickups. JSON: `{"type": "Movement", "linearVelocity": [...], "angularVelocity": [...] (degrees/s)}`.
+- `euler_to_quaternion()` (Z, then X, then Y) is shared by entity rotations and angular velocity.
+- _Checkpoint:_ the camera entity, its controller and the island's spin all come from `config/phase2-test.json`; `main` has no scene data left.
 
 ### Step 6: Forward renderer, the core of Phase 2
 
-Each frame:
+`ForwardRenderer` (`systems/forward-renderer.{hpp,cpp}`): `initialize(config)` once, `render(world, framebuffer_size)` every frame, `destroy()` at the end. Each frame:
 
-1. Collect the first `CameraComponent` and every `MeshRendererComponent`. Split them into **opaque** and **transparent** commands `{localToWorld, center, mesh, material}`.
+1. Collect the first `CameraComponent` and every `MeshRendererComponent`. Split them into **opaque** and **transparent** `RenderCommand`s `{local_to_world, center, mesh, material}` using `material->transparent`.
 2. Sort transparent commands **far to near** by projecting the center onto the camera's forward vector.
-3. If post-processing is on, bind the offscreen FBO (color texture + depth renderbuffer, resized on window resize).
-4. Clear (with `glColorMask(true…)` and `glDepthMask(true)` forced first, or the clear can silently fail).
-5. Draw opaque objects: `material->setup()`, then set `transform = VP * M`, then `mesh->draw()`.
-6. **Sky:** a sphere mesh centered on the camera, `depthFunc LEQUAL`, front-face culling (we're inside it), and the vertex shader writes `gl_Position = pos.xyww` so the sky sits at the far plane. Uses an equirectangular sky texture.
-7. Draw transparent objects (blending on, depth mask off).
-8. **Post-process:** bind the default FB and draw a fullscreen triangle with the post shader, sampling the FBO color texture. Phase 2 effect: a **vignette** or **chromatic aberration** set in JSON.
+3. If post-processing is on, bind the offscreen framebuffer: a `GL_RGBA8` color texture and a `GL_DEPTH_COMPONENT24` depth texture, recreated whenever the window size changes.
+4. Clear, with `glColorMask` and `glDepthMask` forced on first (otherwise the clear silently fails after a transparent material).
+5. Draw opaque objects: `material->setup()`, then `MVP = VP * M`, then `mesh->draw()`.
+6. **Sky:** a sphere mesh centered on the camera, drawn with a normal material whose pipeline state is `depthTesting.function = GL_LEQUAL` and `faceCulling.culledFace = GL_FRONT` (we're inside it). `sky.vert` writes `gl_Position = pos.xyww` so the sky sits exactly at depth 1.0; `sky.frag` turns the view direction into equirectangular UVs (`u` from `atan(x, -z)`, `v` from `asin(y)`) and samples with `textureLod(..., 0)` so the `u` wrap-around behind the camera leaves no seam.
+7. Draw transparent objects (their materials turn blending on and depth writing off).
+8. **Post-process:** bind the default framebuffer and draw one full-screen triangle (an empty VAO, corners from `gl_VertexID`) with the post shader reading the color texture through a linear, clamp-to-edge sampler. Shipped effects: `postprocess/vignette.frag` (`strength`, `radius`) and `postprocess/chromatic-aberration.frag` (`strength`).
 
-- Renderer settings come from the JSON `"systems"` block: `{ "sky": {"material": "sky"}, "postprocess": "assets/shaders/postprocess/vignette.frag" }`.
+- Renderer settings come from the scene file's `"renderer"` block: `{ "clearColor": [...], "sky": {"mesh": "sphere", "material": "sky"}, "postprocess": {"shader": "vignette", "uniforms": {"strength": 0.7, "radius": 0.3}} }`. The sky's texture, shader, sampler and pipeline state are an ordinary material; the post shader is an ordinary shader asset, and `"uniforms"` sets its float uniforms.
+- `assets/textures/sky.png` is generated (gradient, sun, wrap-around clouds), so no outside art is needed in Phase 2.
 - Write the renderer so it can draw **any camera into any render target**. The game needs this anyway for post-processing, and it is what makes the "enemy vision" option in section 4.3 possible.
+- _Checkpoint:_ three overlapping colored glass panels listed nearest-first in the file render identically to the same panels listed farthest-first (and differently with the sort removed); vignette and chromatic aberration swap by changing one shader name.
 
 ### Step 7: Scene file format
 
+The full reference is `docs/SCENE_FORMAT.md`. Layout:
+
 ```jsonc
 {
-  "window": {
-    "title": "Untitled Shooter",
-    "size": [1280, 720],
-    "fullscreen": false,
-  },
+  "window": { "title": "Untitled Shooter", "size": [1280, 720], "fullscreen": false },
   "scene": {
     "renderer": {
-      "sky": "assets/textures/sky.jpg",
-      "postprocess": "assets/shaders/postprocess/vignette.frag",
+      "clearColor": [0.1, 0.1, 0.15, 1.0],
+      "sky": { "mesh": "sphere", "material": "sky" },
+      "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.7, "radius": 0.3 } }
     },
     "assets": {
-      "shaders": {
-        "textured": {
-          "vs": "assets/shaders/textured.vert",
-          "fs": "assets/shaders/textured.frag",
-        },
-      },
-      "textures": { "wall": "assets/textures/wall_albedo.png" },
-      "samplers": {
-        "pixel": {
-          "MAG_FILTER": "GL_NEAREST",
-          "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR",
-        },
-      },
-      "meshes": { "pillar": "assets/models/pillar.obj" },
+      "shaders":   { "textured": { "vs": "shaders/textured.vert", "fs": "shaders/textured.frag" } },
+      "textures":  { "wall": "textures/wall_albedo.png" },
+      "samplers":  { "pixel": { "MAG_FILTER": "GL_NEAREST", "MIN_FILTER": "GL_NEAREST_MIPMAP_LINEAR" } },
+      "meshes":    { "pillar": "models/pillar.obj" },
       "materials": {
         "wall": {
-          "type": "textured",
-          "shader": "textured",
-          "texture": "wall",
-          "sampler": "pixel",
-          "pipelineState": {
-            "faceCulling": { "enabled": true },
-            "depthTesting": { "enabled": true },
-          },
-        },
-      },
+          "type": "textured", "shader": "textured", "texture": "wall", "sampler": "pixel",
+          "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+        }
+      }
     },
     "world": [
       {
         "name": "player",
         "position": [0, 1.6, 0],
-        "components": [
-          { "type": "Camera", "fovY": 90 },
-          { "type": "Free Camera Controller" },
-        ],
+        "components": [ { "type": "Camera", "fovY": 90 }, { "type": "Free Camera Controller" } ],
         "children": [
-          {
-            "name": "gun",
-            "position": [0.3, -0.25, -0.5],
-            "components": [
-              { "type": "Mesh Renderer", "mesh": "shotgun", "material": "gun" },
-            ],
-          },
-        ],
-      },
-    ],
-  },
+          { "name": "gun", "position": [0.3, -0.25, -0.5],
+            "components": [ { "type": "Mesh Renderer", "mesh": "shotgun", "material": "gun" } ] }
+        ]
+      }
+    ]
+  }
 }
 ```
 
 The gun as a child of the camera demonstrates the scene graph requirement, and the game uses it directly.
 
+- The file may contain `//` and `/* */` comments. A syntax error prints its line and column; a missing block (`scene`, `renderer`, `assets`...) is simply empty.
+- Paths are relative to `assets/`; angles are in degrees.
+- _Checkpoint:_ `config/phase2-test.json` uses this layout, with 3 OBJ models (cube, sphere, torus), and the window title, size and fullscreen come from the file.
+
 ### Step 8: Application and states
 
-- The `Application` owns the window, input and a `State` stack: `onInitialize / onDraw(dt) / onDestroy`, plus a `changeState(name)` that runs at the start of the next frame.
-- **PlayState** = load assets, then deserialize the world, then each frame run the systems in order: input, controllers, movement, renderer.
+- **`Application`** (`common/application.{hpp,cpp}`) owns the window (from the config's `"window"`), the config, a `Keyboard` (`common/input/keyboard.hpp`: `is_pressed`, `just_pressed`, `just_released`) and the game loop. It holds named states: `register_state<T>("name")`, then `change_state("name")`, which takes effect at the start of the next frame so a state never destroys itself mid-frame.
+- **`State`**: `on_initialize()`, `on_draw(delta_time)`, `on_destroy()`, and `on_reload()` (default: destroy, then initialize).
+- **`PlayState`** (`states/play-state.{hpp,cpp}`): load the assets, deserialize the world, set up the renderer; each frame run the systems in order (camera controller, movement, renderer).
+- `main.cpp` only picks the config file, registers the states and calls `run`.
+- **Live reload:** F5, or saving the config file (checked twice a second), re-reads the file and reloads the current state, including shaders, textures and models. A file with a syntax error is reported and the running scene is kept. `PlayState` keeps the camera's position and rotation across a reload. The frame after loading gets `delta_time = 0` so nothing jumps.
+- Keys for every state: ESC quits, F5 reloads.
+- _Checkpoint:_ editing `config/phase2-test.json` while the game runs updates the scene within half a second, from the same viewpoint.
 
 ### Phase 2 definition of done
 
-- [ ] `./game config/phase2-test.json` opens a scene with at least 3 OBJ models, both tinted and textured materials, a parent/child hierarchy, at least 1 transparent object sorted correctly, a sky and one post effect.
-- [ ] Editing the JSON (e.g. moving an entity or swapping a sampler to `GL_NEAREST`) changes the scene with **no recompile**.
-- [ ] Free camera navigation works, and ESC returns to the menu or quits.
-- [ ] Every class has short doc comments (graded).
+- [x] `./game config/phase2-test.json` opens a scene with at least 3 OBJ models, both tinted and textured materials, a parent/child hierarchy, at least 1 transparent object sorted correctly, a sky and one post effect.
+- [x] Editing the JSON (e.g. moving an entity or swapping a sampler to `GL_NEAREST`) changes the scene with **no recompile** (and, with live reload, without restarting).
+- [x] Free camera navigation works, and ESC quits (there is no menu yet).
+- [x] Every class has short doc comments (graded).
 
 ---
 
