@@ -146,11 +146,14 @@ Every part is optional.
 ```json
 "renderer": {
   "clearColor": [0.1, 0.1, 0.15, 1.0],
+  "ambient": { "sky": [0.10, 0.11, 0.16], "ground": [0.04, 0.03, 0.03] },
   "sky": { "mesh": "sphere", "material": "sky" },
   "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.7, "radius": 0.3 } }
 }
 ```
 
+- **`ambient`**: the light that reaches `lit` materials from everywhere (default black). Surfaces facing up get `sky`, surfaces facing down get `ground`, and the ones in between get a blend of the two. It is multiplied by the material's ambient occlusion map.
+- **Lights**: every `"Light"` component in the world lights every `lit` material, up to 16 lights; more than that prints a message, and the extra lights are ignored.
 - **`sky`**: a mesh and a material, drawn around the camera after the opaque objects. The material should use the `sky` shader, depth function `GL_LEQUAL` and `culledFace: "GL_FRONT"` (the camera is inside the sphere). Its texture is an equirectangular image (u around the horizon, v from straight down to straight up).
 - **`postprocess`**: a shader whose vertex shader is `shaders/postprocess/fullscreen.vert`. The scene is drawn into an offscreen image, and this shader copies it to the window, reading it as `uniform sampler2D tex`. `uniforms` sets float uniforms of that shader. Available effects:
   - `postprocess/vignette.frag` (`strength`, `radius`)

@@ -25,6 +25,7 @@ out vec4 fragColor;
 #define SPOT        2
 
 #define MAX_LIGHTS 16
+#define PI 3.14159265
 
 // One light, as the renderer uploads it ("lights[i].position", ...).
 // Position and direction are already in world space (taken from the light's entity).
@@ -114,8 +115,12 @@ void main() {
         // Blinn-Phong specular: H is halfway between the light and the camera directions,
         // the highlight is strongest where H lines up with the normal.
         // Only lit sides get a highlight (n_dot_l > 0), so no light leaks through the back.
+        // The (shininess + 8) / (8 * PI) factor keeps the highlight's total energy the same:
+        // a rough surface gets a wide but dim highlight, a smooth one a small but bright one.
+        // Without it a rough surface would be wide AND bright, and look wet instead of matte.
         vec3 H = normalize(L + V);
-        float highlight = n_dot_l > 0.0 ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
+        float normalization = (shininess + 8.0) / (8.0 * PI);
+        float highlight = n_dot_l > 0.0 ? normalization * pow(max(dot(N, H), 0.0), shininess) * n_dot_l : 0.0;
 
         vec3 radiance = light.color * attenuation;
         color += (albedo * n_dot_l + specular * highlight) * radiance;

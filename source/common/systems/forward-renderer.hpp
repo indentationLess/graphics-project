@@ -8,11 +8,15 @@
 #include <glm/glm.hpp>
 #include <nlohmann/json.hpp>
 
+#include "../components/light.hpp"
 #include "../ecs/world.hpp"
 #include "../material/material.hpp"
 #include "../mesh/mesh.hpp"
 #include "../texture/sampler.hpp"
 #include "../texture/texture2d.hpp"
+
+// The most lights a lit object can receive: must match MAX_LIGHTS in assets/shaders/lit.frag
+const int MAX_LIGHTS = 16;
 
 // One object to draw this frame
 struct RenderCommand {
@@ -26,19 +30,32 @@ struct RenderCommand {
 //   1. opaque objects (any order: the depth test sorts them out),
 //   2. the sky (behind everything, only where nothing was drawn),
 //   3. transparent objects, sorted from far to near so the blending mixes in the right order.
+// Lit materials also get the scene's lights (every LightComponent in the world, at most
+// MAX_LIGHTS), the camera position and the two hemisphere ambient colors.
 // If a post-processing effect is configured, all of that is drawn into an offscreen framebuffer
 // first, and then a full-screen triangle copies it to the window through the post-process shader.
 //
 // Configured from the scene file's "renderer" object (every part is optional):
 // { "clearColor": [0, 0, 0, 1],
+//   "ambient": { "sky": [0.2, 0.2, 0.25], "ground": [0.05, 0.05, 0.05] },
 //   "sky": { "mesh": "sphere", "material": "sky" },
 //   "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.6, "radius": 0.3 } } }
 struct ForwardRenderer {
     glm::vec4 clear_color = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
 
+    // Ambient light for lit materials: surfaces facing up get sky_ambient, facing down ground_ambient
+    glm::vec3 sky_ambient = glm::vec3(0.0f);
+    glm::vec3 ground_ambient = glm::vec3(0.0f);
+
     // Lists rebuilt every frame
     std::vector<RenderCommand> opaque_commands;
     std::vector<RenderCommand> transparent_commands;
+    std::vector<LightComponent*> lights;
+    // Shader programs that already received this frame's lights. A uniform keeps its value
+    // inside its program until it is changed, so the lights are sent once per frame per shader,
+    // not once per object.
+    std::vector<GLuint> programs_with_lights;
+    bool warned_too_many_lights = false; // print the "too many lights" message only once
 
     // Sky (assets owned by the AssetLoaders)
     Mesh* sky_mesh = nullptr;
@@ -65,6 +82,14 @@ struct ForwardRenderer {
     void destroy();
 
 private:
+    // Sets up the command's material, sends its matrices (and the lights, for lit materials)
+    // and draws its mesh
+    void draw_command(const RenderCommand& command, const glm::mat4& VP, glm::vec3 camera_position);
+
+    // Sends the lights, the ambient colors and the camera position to a lit material's shader,
+    // if that shader didn't get them yet this frame. The shader must already be in use.
+    void send_lights(const LitMaterial* material, glm::vec3 camera_position);
+
     // (Re)creates the offscreen framebuffer and its two images at the given size
     void create_render_targets(glm::ivec2 size);
     void destroy_render_targets();

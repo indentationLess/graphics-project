@@ -7,12 +7,19 @@
 
 #include "../asset-loader.hpp"
 #include "../components/camera.hpp"
+#include "../components/light.hpp"
 #include "../components/mesh-renderer.hpp"
 #include "../deserialize-utils.hpp"
 
 void ForwardRenderer::initialize(const nlohmann::json& config) {
     if(!config.is_object()) return;
     clear_color = read_vec4(config, "clearColor", clear_color);
+
+    if(config.contains("ambient")) {
+        const nlohmann::json& ambient = config["ambient"];
+        sky_ambient = read_vec3(ambient, "sky", sky_ambient);
+        ground_ambient = read_vec3(ambient, "ground", ground_ambient);
+    }
 
     if(config.contains("sky")) {
         const nlohmann::json& sky = config["sky"];
@@ -78,13 +85,78 @@ void ForwardRenderer::destroy_render_targets() {
     target_size = glm::ivec2(0);
 }
 
+void ForwardRenderer::send_lights(const LitMaterial* material, glm::vec3 camera_position) {
+    GLuint program = material->shader->program;
+    for(GLuint done : programs_with_lights)
+        if(done == program) return; // this shader already has this frame's lights
+    programs_with_lights.push_back(program);
+
+    glUniform3fv(material->get_uniform_location("camera_position"), 1, &camera_position[0]);
+    glUniform3fv(material->get_uniform_location("sky_ambient"), 1, &sky_ambient[0]);
+    glUniform3fv(material->get_uniform_location("ground_ambient"), 1, &ground_ambient[0]);
+    glUniform1i(material->get_uniform_location("light_count"), (GLint)lights.size());
+
+    // Each field of each array element is its own uniform: "lights[0].position", "lights[0].color"...
+    char name[64];
+    for(size_t i = 0; i < lights.size(); i++) {
+        LightComponent* light = lights[i];
+        glm::vec3 position = light->get_world_position();
+        glm::vec3 direction = light->get_world_direction();
+        glm::vec3 radiance = light->get_radiance();
+        // The shader compares cosines (a dot product is a cosine), so it gets cos(angle), not the angle
+        glm::vec2 cone_angles = glm::vec2(glm::cos(light->inner_cone_angle), glm::cos(light->outer_cone_angle));
+
+        snprintf(name, sizeof(name), "lights[%zu].type", i);
+        glUniform1i(material->get_uniform_location(name), (GLint)light->light_type);
+        snprintf(name, sizeof(name), "lights[%zu].position", i);
+        glUniform3fv(material->get_uniform_location(name), 1, &position[0]);
+        snprintf(name, sizeof(name), "lights[%zu].direction", i);
+        glUniform3fv(material->get_uniform_location(name), 1, &direction[0]);
+        snprintf(name, sizeof(name), "lights[%zu].color", i);
+        glUniform3fv(material->get_uniform_location(name), 1, &radiance[0]);
+        snprintf(name, sizeof(name), "lights[%zu].attenuation", i);
+        glUniform3fv(material->get_uniform_location(name), 1, &light->attenuation[0]);
+        snprintf(name, sizeof(name), "lights[%zu].cone_angles", i);
+        glUniform2fv(material->get_uniform_location(name), 1, &cone_angles[0]);
+    }
+}
+
+void ForwardRenderer::draw_command(const RenderCommand& command, const glm::mat4& VP, glm::vec3 camera_position) {
+    command.material->setup();
+    glm::mat4 MVP = VP * command.local_to_world;
+    glUniformMatrix4fv(command.material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
+
+    // Lit materials light the object in world space, so they also need M on its own,
+    // and the matrix that turns normals into world space
+    const LitMaterial* lit = dynamic_cast<const LitMaterial*>(command.material);
+    if(lit && lit->shader) {
+        glm::mat4 M_IT = glm::transpose(glm::inverse(command.local_to_world));
+        glUniformMatrix4fv(lit->get_uniform_location("M"), 1, GL_FALSE, &command.local_to_world[0][0]);
+        glUniformMatrix4fv(lit->get_uniform_location("M_IT"), 1, GL_FALSE, &M_IT[0][0]);
+        send_lights(lit, camera_position);
+    }
+
+    command.mesh->draw();
+}
+
 void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
-    // 1. Find the camera and every drawable entity
+    // 1. Find the camera, the lights and every drawable entity
     CameraComponent* camera = nullptr;
     opaque_commands.clear();
     transparent_commands.clear();
+    lights.clear();
+    programs_with_lights.clear();
     for(Entity* entity : world->entities) {
         if(!camera) camera = entity->get_component<CameraComponent>();
+
+        LightComponent* light = entity->get_component<LightComponent>();
+        if(light) {
+            if((int)lights.size() < MAX_LIGHTS) lights.push_back(light);
+            else if(!warned_too_many_lights) {
+                printf("More than %d lights: the extra lights are ignored\n", MAX_LIGHTS);
+                warned_too_many_lights = true;
+            }
+        }
 
         MeshRendererComponent* renderer = entity->get_component<MeshRendererComponent>();
         if(!renderer || !renderer->mesh || !renderer->material) continue; // group nodes are not drawn
@@ -131,12 +203,8 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     // 5. Opaque objects
-    for(const RenderCommand& command : opaque_commands) {
-        command.material->setup();
-        glm::mat4 MVP = VP * command.local_to_world;
-        glUniformMatrix4fv(command.material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
-        command.mesh->draw();
-    }
+    for(const RenderCommand& command : opaque_commands)
+        draw_command(command, VP, camera_position);
 
     // 6. Sky: a sphere that follows the camera (so it can never be reached), drawn after the
     //    opaque objects so the depth test skips every pixel they already cover.
@@ -151,12 +219,8 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
     }
 
     // 7. Transparent objects, far to near (their materials turn blending on and depth writing off)
-    for(const RenderCommand& command : transparent_commands) {
-        command.material->setup();
-        glm::mat4 MVP = VP * command.local_to_world;
-        glUniformMatrix4fv(command.material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
-        command.mesh->draw();
-    }
+    for(const RenderCommand& command : transparent_commands)
+        draw_command(command, VP, camera_position);
 
     // 8. Post-process: back to the window, and run the post shader once per screen pixel,
     //    reading the scene we just drew as a texture
@@ -183,6 +247,10 @@ void ForwardRenderer::destroy() {
     postprocess_material.shader = nullptr;
     postprocess_uniforms.clear();
     clear_color = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+    sky_ambient = ground_ambient = glm::vec3(0.0f);
+    lights.clear();
+    programs_with_lights.clear();
+    warned_too_many_lights = false;
     sky_mesh = nullptr;
     sky_material = nullptr;
 }
