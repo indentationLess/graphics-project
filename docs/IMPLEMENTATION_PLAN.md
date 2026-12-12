@@ -49,6 +49,7 @@ third_party/
 config/
   phase2-test.json   level1.json   menu.json
 tools/                          # all offline; outputs are committed, so building the game needs no Python
+  make_test_tiles.py            # the 5-map tile set for config/phase3-lighting.json
   import_freedoom.py            # Freedoom repo -> RGBA textures, flats, sky, sprite atlases (3C)
   make_pbr_maps.py              # albedo -> specular, roughness, AO, emissive + material JSON (3C)
   sprite_to_mesh.py             # sprite -> extruded OBJ for pickups and weapons (3D)
@@ -217,6 +218,8 @@ The gun as a child of the camera demonstrates the scene graph requirement, and t
 
 ### 3A. Lighting (required)
 
+**Status: done.** `LightComponent`, `lit.vert`/`lit.frag`, `LitMaterial` and the renderer integration are in; `config/phase3-lighting.json` is the checkpoint scene (its tile maps come from `tools/make_test_tiles.py`). One change from the text below: the specular term uses **normalized** Blinn-Phong (`(shininess + 8) / (8π)`), otherwise rough surfaces got highlights as bright as smooth ones.
+
 **Step 1: LightComponent**
 
 ```jsonc
@@ -258,7 +261,7 @@ _Checkpoint:_ a test room with 1 directional, 3 colored point lights and 1 spot 
 
 | Spec requirement               | How we satisfy it                                                                                                                                                                                                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3D models                      | weapons and pickups as OBJ meshes extruded from Freedoom sprites (3D), props and doors from CC0 packs (Kenney, Quaternius) retextured with Freedoom art. Enemies are billboarded sprites (3D); a 3D enemy model is the fallback if the TA counts sprites against the 3D requirement |
+| 3D models                      | weapons and pickups as OBJ meshes extruded from Freedoom sprites (3D), props and doors from CC0 packs (Kenney, Quaternius) retextured with Freedoom art. **Decided:** enemies stay billboarded sprites (3D); the 3D-model requirement is covered by everything else |
 | Multiple lights                | ceiling point lights, flickering red alarm lights, **muzzle-flash point light** (shown for ~50 ms), player **flashlight** (spot light parented to the camera), emissive exit sign                                                                                                   |
 | Texture types in lit materials | every level surface, sprite and model uses a LitMaterial. Freedoom only provides albedo, so `make_pbr_maps.py` derives the specular, roughness, AO and emissive maps (3C)                                                                                                           |
 | Sky                            | Freedoom sky textures with cylindrical mapping (3C), visible through outdoor courtyards and windows                                                                                                                                                                                 |
@@ -295,9 +298,112 @@ Each legend symbol names an **entity prefab** defined elsewhere in the same JSON
 6. `GameLogicSystem`: health, pickups, keycard and door, win/lose, so the state switches to GameOver or Win.
 7. `ForwardRenderer`, then a `HUDRenderer` that draws an orthographic camera pass of textured quads for health/ammo digits and the crosshair (reusing the Phase 1 style 2D drawing).
 
+### 3B steps
+
+Each step ends in something runnable, like Phase 2's steps. The order puts the foundations first (moving, colliding, art, levels), then the features that use them. Each step has its own test config in `config/` until Step 10 merges them into the real levels. Steps 3 and 8 are mostly offline Python and can run in parallel with the C++ steps.
+
+**Step 1: Mouse input and player controller**
+
+- `input/mouse.hpp`, in the style of `Keyboard`: cursor position and per-frame `delta`, `is_pressed` / `just_pressed` for buttons, `lock()` / `unlock()` of the cursor. `Application` owns it like the keyboard.
+- **PlayerComponent** `{move_speed, run_speed, jump_speed, gravity, eye_height, mouse_sensitivity, velocity, on_ground}`. JSON: `{"type": "Player", "moveSpeed": 4, "runSpeed": 7, "jumpSpeed": 5, ...}`.
+- The player is a **body entity** (it turns left/right) with the **camera as a child** (it pitches up/down). The gun and the flashlight are later children of the camera, so they follow the view.
+- **PlayerControllerSystem**: mouse look (pitch clamped to ±89°), WASD relative to the body's yaw, Shift runs, Space jumps, gravity. It only writes `velocity`; moving the entity is Step 2's job. Until then it moves directly and clamps to a floor at `y = 0`.
+- The cursor is locked while playing, and the free camera stays available for debugging (a scene uses one controller or the other).
+- _Checkpoint:_ `config/step1-player.json`, which is the lighting test room with a player instead of the free camera: walk, run, jump and look around.
+
+**Step 2: Collision**
+
+- **ColliderComponent** `{shape: box | sphere, size / radius, offset, is_static, is_trigger}`. JSON: `{"type": "Collider", "shape": "box", "size": [1, 2, 1], "static": true}`. Boxes are axis-aligned (AABBs), taken from the entity's world position and the collider's size, not from its rotation.
+- **CollisionSystem**, run after the controllers:
+  1. Static colliders go into a **uniform grid** (rebuilt only when the level loads), so each moving collider tests only nearby cells.
+  2. Movement is resolved **one axis at a time** (X, then Z, then Y): move, and if it overlaps a static box, push back to the box's face and zero that velocity component. This gives sliding along walls for free, and the Y pass sets `on_ground`.
+  3. **Triggers** don't block: overlaps are collected into a per-frame list of `(trigger, other)` events that `GameLogicSystem` reads (pickups, exit, door switches).
+- `raycast(world, origin, direction, max_distance, ignore)` → nearest hit `{entity, point, distance}` against boxes (slab test) and spheres. It's shared by the weapon (hitscan), the enemy senses and line-of-sight checks.
+- _Checkpoint:_ in a room of crates, the player can't walk through walls, slides along them, can stand on a crate, and a debug key prints what the center of the screen is pointing at.
+
+**Step 3: Freedoom import and generated maps (3C)**
+
+- Pin the submodule to a release tag (`git -C third_party/freedoom checkout v0.13.0`, then commit the pointer). It's `shallow` in `.gitmodules`, so others who init it don't download Freedoom's history. Only someone re-running the import needs it: the outputs are committed.
+- `assets/freedoom-manifest.json`: the first batch is ~10 wall textures, ~5 flats, 1 sky, 1-2 monsters (e.g. `POSS`, `TROO`), the pickups and the HUD digits.
+- `tools/import_freedoom.py` and `tools/make_pbr_maps.py` as described in 3C, writing `assets/freedoom/...` plus a generated materials JSON block.
+- **Sky:** add `"skyMapping": "cylindrical"` to the renderer and the matching branch in `sky.frag` (3C).
+- _Checkpoint:_ the lighting test room retextured with Freedoom walls and floors, all 5 maps visible, under a Freedoom sky.
+
+**Step 4: Prefabs and the level builder**
+
+- Scene JSON gains a `"prefabs"` block: named entity templates (components and children). An entity can say `"prefab": "wall_concrete"` and override fields, and the level legend points at prefabs.
+- **LevelBuilder** reads the `"level"` block (format above) when the scene loads:
+  - floor and ceiling entities for every walkable cell, using the floor/ceiling flats;
+  - wall cells merged greedily into the largest rectangles (fewer draw calls and colliders), each with a static box collider;
+  - spawn markers (`P`, `E`, `K`, `X`, `L`...) instantiate their prefab at the cell center;
+  - the UVs of a merged wall are scaled with its size so the texture keeps its pixel density (an `"uvScale"` material uniform or a generated mesh per wall size).
+- `"metersPerDoomUnit"` scales `cellSize`, sprites and extruded meshes (3C).
+- _Checkpoint:_ `config/level1.json` builds a small walkable map from its ASCII grid with ceiling lights, and the player collides with its walls.
+
+**Step 5: Doors**
+
+- **DoorComponent** `{required_key, open_offset, speed, state}` + **DoorSystem**: a door is a static box collider that slides (up, like Doom) when the player presses Use nearby, or by itself if `required_key` is empty. Its collider moves with it.
+- Locked doors print/flash "need the red keycard" (a HUD message comes in Step 11).
+- _Checkpoint:_ in level 1 a door opens and closes, and blocks the player while closed.
+
+**Step 6: Weapon and flashlight**
+
+- `tools/sprite_to_mesh.py` (3D) turns the pistol/shotgun sprite into an OBJ; the gun is a child of the camera.
+- **WeaponComponent** `{damage, fire_rate, ammo_type, range, spread, muzzle_light}` + **WeaponSystem**: left click fires if the cooldown and ammo allow, then `raycast` from the camera picks the nearest hit; a target with a `HealthComponent` takes damage.
+- **Muzzle flash:** a point light child of the gun, switched on for ~50 ms per shot (a light's `intensity` set to 0 when off). **Recoil:** the gun's local position/rotation kicks back and eases home.
+- **Flashlight:** a spot light child of the camera, toggled with F.
+- **HealthComponent** `{health, max_health, armor}` is added here (the damage target), used by everything after.
+- _Checkpoint:_ shooting a crate with a `Health` component destroys it after a few hits; each shot visibly lights the walls; the flashlight works in a dark corridor.
+
+**Step 7: Pickups and game logic, part 1**
+
+- Pickups (health, armor, ammo, keycard) are extruded meshes (`sprite_to_mesh.py`) with a trigger collider, a spin (`Movement`) and a **bob** (a small `Bob` component or `Movement` with a sine option).
+- **PickupComponent** `{kind, amount, key}` + **GameLogicSystem** reads the trigger events: applies the pickup, then `mark_for_removal`. The player's inventory (ammo, keys) lives on `PlayerComponent`.
+- The keycard opens the matching locked door (Step 5).
+- _Checkpoint:_ pick up ammo and the keycard, open the locked door with it.
+
+**Step 8: Sprite enemies (3D)**
+
+- **SpriteRendererComponent** `{atlas, material, animation, frame}`, using the atlas and JSON sidecar from Step 3.
+- Renderer: sprites are drawn as camera-facing, Y-locked quads with the lit shader (normal toward the camera, alpha-tested, `sprite.vert` building the quad from the entity position and the camera's right vector).
+- **8-way rotation** choice from the angle between the enemy's facing and the direction to the camera, with the mirror flag (3D).
+- **SpriteAnimationSystem:** per-state frame lists (`walk`, `attack`, `pain`, `death`) from the prefab, advanced on a timer.
+- _Checkpoint:_ a zombie sprite standing in level 1 plays its walk animation, shows its side and back as you walk around it, and is lit by the ceiling lights and the flashlight.
+
+**Step 9: Enemy AI and combat**
+
+- **EnemyComponent** `{state, sight_range, attack_range, attack_cooldown, move_speed, turn_speed}` and the **IEnemyBrain** interface (4.1), with **FSMBrain** only for now: idle → chase (line of sight via `raycast`) → attack → pain → dead.
+- **EnemyAISystem** builds `BrainInput` (bearing, distance, visibility, whisker rays), calls the brain, writes the velocity; enemies use the same `CollisionSystem` as the player.
+- Attacks: hitscan for zombies, **ProjectileSystem** for imps: an emissive fireball with a point light child and a trigger collider that damages what it hits.
+- Pain and death drive the sprite animations; dead enemies drop their collider and stay as a corpse sprite.
+- _Checkpoint:_ in level 1 enemies notice the player, chase, shoot and throw lit fireballs, flinch when hit and die.
+
+**Step 10: Win, lose and states**
+
+- GameLogicSystem: health 0 → `change_state("game-over")`; the exit trigger with the keycard → `change_state("win")`.
+- **MenuState** (start, quit, credits line for Freedoom), **GameOverState** and **WinState** (restart, back to menu). They can be simple scenes of their own (a config each), drawn with the HUD renderer from Step 11 or with plain textured quads until then.
+- _Checkpoint:_ the full loop: menu → level 1 → die or win → menu, with no restart of the program.
+
+**Step 11: HUD and post-processing chain**
+
+- **HUDRenderer:** after the 3D pass, an orthographic pass of textured quads: health/armor/ammo with the Freedoom digit graphics, the keycard icon, the crosshair, a one-line message area.
+- **Post-processing chain:** `"postprocess"` becomes a list of passes drawn through two ping-pong framebuffers (the current single pass is the one-element case).
+  - **pixelation + palette quantization** (the retro look),
+  - **damage flash:** a red vignette whose `strength` uniform is set each frame from recent damage. Post uniforms can be bound to game values (e.g. `"strength": "player.damage_flash"`), not only constants.
+- _Checkpoint:_ the HUD tracks health and ammo; getting hit flashes the screen red; post passes can be reordered and removed in the JSON.
+
+**Step 12: Content and polish**
+
+- Level 1 finished (and level 2 if time allows), with all the light kinds from the coverage table: ceiling lights, **flickering alarm lights** (a `Flicker` component changing a light's intensity), fireballs, muzzle flash, the flashlight and an emissive exit sign.
+- Check the Phase 3 definition of done: no scene data in `source/`, 60 FPS on an iGPU with 8+ lights (check the light upload and draw-call counts first if not), the report, screenshots and the Freedoom credits.
+
+The AI work in section 4 builds on Step 9 (the `IEnemyBrain` interface and `FSMBrain`), and only starts once Steps 1-11 work.
+
 ### 3C. Art pipeline: Freedoom
 
 **Getting the assets.** Add `github.com/freedoom/freedoom` as a git submodule in `third_party/freedoom`, pinned to a release tag. No WAD is needed: the repo already holds every asset as an individual PNG.
+
+The checkout is heavy (~60 MB, plus its history), but our repo only stores a pointer to it, and the submodule is marked `shallow = true` in `.gitmodules`. Nobody needs it to build or run the game, because the imported assets are committed; only someone re-running `import_freedoom.py` runs `git submodule update --init`.
 
 | Repo folder                   | Contents                                    | Format notes                                                                                            |
 | ----------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
