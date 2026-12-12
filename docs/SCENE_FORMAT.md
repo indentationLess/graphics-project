@@ -164,5 +164,6 @@ An array of entities. Each entity's transform is **relative to its parent**, and
 | `"Camera"` | `cameraType` (`"perspective"` / `"orthographic"`), `fovY` (degrees, default 60), `orthographicHeight` (default 10), `near` (0.1), `far` (100) | the first camera in the world is the one the renderer uses. It looks down the entity's -Z axis, with +Y up |
 | `"Free Camera Controller"` | `mouseSensitivity` (0.01 radians per pixel), `normalMovementSpeed` (1), `runMovementSpeed` (5) | hold the left mouse button to look; WASD move, Q/E up/down, Shift runs |
 | `"Movement"` | `linearVelocity` (units/s), `angularVelocity` (degrees/s) | moves and spins the entity every frame |
+| `"Light"` | `lightType` (`"point"` / `"directional"` / `"spot"`, default point), `color` ([1, 1, 1]), `intensity` (1), `attenuation` ([constant, linear, quadratic], default [1, 0, 0]; point and spot), `cone` (`{ "inner": 15, "outer": 25 }` in degrees; spot only) | a light source. Its position and direction come from the entity: it sits at the entity's origin and shines down its -Z axis |
 
 A new component type is registered with one line in `source/common/components/component-registry.cpp`.

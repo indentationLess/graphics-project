@@ -5,6 +5,7 @@
 
 #include "camera.hpp"
 #include "free-camera-controller.hpp"
+#include "light.hpp"
 #include "mesh-renderer.hpp"
 #include "movement.hpp"
 
@@ -15,6 +16,7 @@ Component* create_component(const std::string& type) {
         {"Camera", []() -> Component* { return new CameraComponent(); }},
         {"Free Camera Controller", []() -> Component* { return new FreeCameraControllerComponent(); }},
         {"Movement", []() -> Component* { return new MovementComponent(); }},
+        {"Light", []() -> Component* { return new LightComponent(); }},
     };
     auto found = factories.find(type);
     if(found == factories.end()) {
