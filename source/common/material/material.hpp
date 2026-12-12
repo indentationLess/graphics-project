@@ -61,6 +61,41 @@ struct TexturedMaterial : public TintedMaterial {
     void deserialize(const nlohmann::json& data) override;
 };
 
-// Creates an empty material of the given scene-file "type": "tinted" or "textured".
+// One texture map of a lit material: the image and how to read it.
+// A null texture means "not given": the material uses a 1x1 default texture instead.
+struct TextureMap {
+    Texture2D* texture = nullptr;
+    Sampler* sampler = nullptr;
+};
+
+// A material lit by the scene's lights (lit.vert / lit.frag, Blinn-Phong).
+// Five maps describe the surface; each one may be left out and gets a 1x1 default:
+//   albedo            base color and opacity           default white
+//   specular          color/strength of highlights     default white
+//   roughness         r: 0 = sharp, 1 = dull highlight default mid-gray (0.5)
+//   ambient_occlusion r: how much ambient light reaches default white (fully open)
+//   emissive          light the surface gives off      default black (none)
+// They are bound to texture units 0-4 in that order.
+// Shader uniforms: vec4 tint, float alpha_threshold, sampler2D material.albedo ... material.emissive.
+// The renderer sends the rest (matrices, camera position, lights, ambient colors).
+struct LitMaterial : public TintedMaterial {
+    TextureMap albedo, specular, roughness, ambient_occlusion, emissive;
+    // Pixels with alpha below this are discarded (cut-outs like sprites). 0 = nothing is discarded.
+    float alpha_threshold = 0.0f;
+
+    void setup() const override;
+    // Keys (plus the TintedMaterial keys):
+    //   "sampler": "name"  used by every map that doesn't name its own
+    //   "albedo", "specular", "roughness", "ambientOcclusion", "emissive":
+    //       a texture name, or { "texture": "name", "sampler": "name" }
+    //   "alphaThreshold": 0.5
+    void deserialize(const nlohmann::json& data) override;
+};
+
+// Frees the 1x1 default textures that lit materials use for missing maps.
+// They are created again the next time a lit material needs them.
+void destroy_default_textures();
+
+// Creates an empty material of the given scene-file "type": "tinted", "textured" or "lit".
 // Returns nullptr (and prints a message) for an unknown type. The caller deletes it.
 Material* create_material(const std::string& type);

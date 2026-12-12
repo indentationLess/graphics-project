@@ -82,12 +82,38 @@ The path of an `.obj` file. Faces are triangulated, and faces without normals ge
 
 | Key | Meaning |
 |---|---|
-| `type` | `"tinted"` or `"textured"` (`"lit"` comes in Phase 3) |
+| `type` | `"tinted"`, `"textured"` or `"lit"` |
 | `shader` | shader name |
 | `pipelineState` | OpenGL state used while drawing with this material (below) |
 | `transparent` | `true` = drawn after the opaque objects and the sky, sorted far to near |
 
 `tinted` adds `tint` (`[r, g, b, a]`, multiplied into the color). `textured` adds `texture` and `sampler` (names), plus `alphaThreshold`: pixels whose alpha is below it are discarded, which is used for cut-outs like grates and sprites.
+
+`lit` is lit by the scene's lights (use it with the `lit.vert` / `lit.frag` shader). It keeps `tint` and `alphaThreshold`, and replaces the single texture with five maps:
+
+| Key | Meaning | If left out |
+|---|---|---|
+| `albedo` | base color and opacity | white |
+| `specular` | color and strength of highlights | white |
+| `roughness` | red channel: 0 = small sharp highlight, 1 = wide dull one | mid-gray (0.5) |
+| `ambientOcclusion` | red channel: how much ambient light reaches the surface | white (fully open) |
+| `emissive` | light the surface gives off by itself | black (none) |
+| `sampler` | sampler used by every map that doesn't name its own | the texture's own settings |
+
+Each map is a texture name, or `{ "texture": "name", "sampler": "name" }` to give it its own sampler.
+
+```json
+"brick": {
+  "type": "lit",
+  "shader": "lit",
+  "sampler": "pixel",
+  "albedo": "brick_albedo",
+  "roughness": "brick_roughness",
+  "ambientOcclusion": "brick_ao",
+  "emissive": { "texture": "brick_emissive", "sampler": "smooth" },
+  "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+}
+```
 
 ```json
 "glass": {

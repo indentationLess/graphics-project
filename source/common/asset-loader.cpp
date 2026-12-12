@@ -26,6 +26,7 @@ void deserialize_all_assets(const nlohmann::json& data) {
 
 void clear_all_assets() {
     AssetLoader<Material>::clear();
+    destroy_default_textures(); // the lit materials' fallbacks for missing maps
     AssetLoader<Shader>::clear();
     AssetLoader<Texture2D>::clear();
     AssetLoader<Sampler>::clear();
