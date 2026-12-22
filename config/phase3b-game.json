@@ -12,7 +12,7 @@
     "assets": {
       // One lit material per imported Freedoom texture (startan3, crate1, comptall...), with its maps
       // and the "pixel" sampler
-      "include": ["freedoom/materials.json"],
+      "include": ["freedoom/materials.json", "models/props.json"],
       "shaders": {
         "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
         "lit": { "vs": "shaders/lit.vert", "fs": "shaders/lit.frag" },
@@ -31,9 +31,20 @@
         "sphere": "models/sphere.obj",
         // Freedoom sprites made 3D by tools/sprite_to_mesh.py, one unit per pixel
         "shotgun": "freedoom/models/shot.obj",
-        "muzzle_flash": "freedoom/models/pisf.obj"
+        "muzzle_flash": "freedoom/models/pisf.obj",
+        "shel": "freedoom/models/shel.obj",
+        "stim": "freedoom/models/stim.obj",
+        "medi": "freedoom/models/medi.obj",
+        "arm1": "freedoom/models/arm1.obj",
+        "rkey": "freedoom/models/rkey.obj"
       },
       "materials": {
+        // The included props are bright and clean: darker, they fit the level better
+        "server": { "tint": [0.45, 0.45, 0.5, 1] },
+        "audio_rack": { "tint": [0.7, 0.68, 0.65, 1] },
+        "radio": { "tint": [0.7, 0.7, 0.7, 1] },
+        "power_supply": { "tint": [0.6, 0.6, 0.6, 1] },
+        "keyboard": { "tint": [0.7, 0.7, 0.7, 1] },
         "sky": {
           "type": "textured",
           "shader": "sky",
@@ -82,6 +93,14 @@
         "c": "crate_low",
         "C": "crate_high",
         "X": "exit",
+        "K": "red_keycard",
+        "s": "shells",
+        "h": "stimpack",
+        "H": "medikit",
+        "A": "armor",
+        "T": "audio_rack",
+        "S": "server_rack",
+        "d": "desk",
         // Doors are two cells wide: the symbol marks the left or upper cell, and the next one is floor
         "D": "door",
         "R": "red_door",
@@ -89,19 +108,19 @@
       },
       "grid": [
         "%%%%%%%%%%%===========",
-        "%.........%=........X=",
+        "%.K.T.SS..%=...s....X=",
         "%..L...L..%=...L..c..=",
         "%.........r..........=",
-        "%......C.......cC....=",
+        "%......C.s.....cC..H.=",
         "%..L...L..%=.........=",
-        "%.........%====..=====",
+        "%......d..%====..=====",
         "%%%%..%%%%%   #L.#    ",
         "   #D.#       #R.#    ",
         "BBBB,,BBBBBBBBB,,BBBBB",
-        "B,,,,,,,,,,,,,,,,,,,,B",
+        "B,s,,,,,,,A,,,,,,,,,,B",
         "B,,l,,,,,,,,,,,,,,l,,B",
         "B,,,,BB,,,cC,,,BB,,,,B",
-        "B,,,,,,,,,,,,,,,,,,,,B",
+        "B,,,,h,,,,,,,,,,,,s,,B",
         "BBBBBBBBB,,,BBBBBBBBBB",
         "        #...#         ",
         "     ####.L.####      ",
@@ -273,8 +292,7 @@
         ]
       },
       "red_door": {
-        // Needs the red keycard and E. To try it before the keycard exists (Step 7), give the
-        // player "keys": ["red"]
+        // Needs the red keycard and E
         "prefab": "door",
         "name": "red_door",
         "components": [
@@ -298,6 +316,124 @@
         "position": [0, 2, 1],
         "rotation": [0, 90, 0],
         "components": [ { "type": "Collider", "size": [0.3, 4, 4] } ]
+      },
+      // What all pickups share: they float, spin, and are collected by touching them. One sprite
+      // pixel is one Doom unit, so the scale is the same as metersPerDoomUnit
+      "pickup": {
+        "position": [0, 0.6, 0],
+        "scale": [0.03125, 0.03125, 0.03125],
+        "components": [
+          { "type": "Movement", "angularVelocity": [0, 90, 0], "bobHeight": 0.08, "bobTime": 2 },
+          { "type": "Collider", "size": [1, 1.2, 1], "trigger": true }
+        ]
+      },
+      "shells": {
+        "prefab": "pickup",
+        "name": "shells",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "shel", "material": "shel" },
+          { "type": "Pickup", "kind": "ammo", "name": "shells", "amount": 8 }
+        ]
+      },
+      "stimpack": {
+        "prefab": "pickup",
+        "name": "stimpack",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "stim", "material": "stim" },
+          { "type": "Pickup", "kind": "health", "amount": 10 }
+        ]
+      },
+      "medikit": {
+        "prefab": "pickup",
+        "name": "medikit",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "medi", "material": "medi" },
+          { "type": "Pickup", "kind": "health", "amount": 25 }
+        ]
+      },
+      "armor": {
+        "prefab": "pickup",
+        "name": "armor",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "arm1", "material": "arm1" },
+          { "type": "Pickup", "kind": "armor", "amount": 100 }
+        ]
+      },
+      "red_keycard": {
+        "prefab": "pickup",
+        "name": "red_keycard",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "rkey", "material": "rkey" },
+          { "type": "Pickup", "kind": "key", "name": "red" },
+          // A soft red glow, so it is found in the dark
+          { "type": "Light", "color": [1, 0.15, 0.1], "intensity": 1.2, "attenuation": [1, 0.7, 1.2] }
+        ]
+      },
+      // Props converted from panels-and-things.blend by tools/import_blend.py. They are in meters,
+      // stand on the floor and face +Z (down the map); turn the prefab to face another way.
+      "audio_rack": {
+        "name": "audio_rack",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "audio_rack", "material": "audio_rack" },
+          { "type": "Collider", "size": [1.7, 2.17, 1.72], "offset": [0, 1.085, 0], "static": true }
+        ]
+      },
+      "server_rack": {
+        // Ten servers in a cabinet of plain boxes
+        "name": "server_rack",
+        "components": [
+          { "type": "Collider", "size": [1.56, 1.8, 1.46], "offset": [0, 0.9, 0], "static": true }
+        ],
+        "children": [
+          {
+            "name": "side", "position": [-0.74, 0.9, 0], "scale": [0.08, 1.8, 1.46],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "support2", "uvScale": [0.7, 0.45] } ]
+          },
+          {
+            "name": "side", "position": [0.74, 0.9, 0], "scale": [0.08, 1.8, 1.46],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "support2", "uvScale": [0.7, 0.45] } ]
+          },
+          {
+            "name": "top", "position": [0, 1.76, 0], "scale": [1.4, 0.08, 1.46],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "support2", "uvScale": [0.7, 0.35] } ]
+          },
+          { "name": "server", "position": [0, 0.1, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.26, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.42, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.58, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.74, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.9, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.06, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.22, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.38, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.54, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] }
+        ]
+      },
+      "desk": {
+        // Stands at the wall below it on the map, and is used from above: turned to face -Z
+        "name": "desk",
+        "position": [0, 0, 0.5],
+        "rotation": [0, 180, 0],
+        "components": [
+          { "type": "Collider", "size": [1.9, 0.9, 0.9], "offset": [0, 0.45, 0], "static": true }
+        ],
+        "children": [
+          {
+            "name": "desk_top", "position": [0, 0.86, 0], "scale": [1.9, 0.08, 0.9],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "shawn2", "uvScale": [1, 0.25] } ]
+          },
+          {
+            "name": "desk_side", "position": [-0.9, 0.41, 0], "scale": [0.08, 0.82, 0.86],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "shawn2", "uvScale": [0.4, 0.2] } ]
+          },
+          {
+            "name": "desk_side", "position": [0.9, 0.41, 0], "scale": [0.08, 0.82, 0.86],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "shawn2", "uvScale": [0.4, 0.2] } ]
+          },
+          { "name": "radio", "position": [-0.6, 0.9, -0.1], "rotation": [0, 15, 0], "components": [ { "type": "Mesh Renderer", "mesh": "radio", "material": "radio" } ] },
+          { "name": "power_supply", "position": [0.6, 0.9, -0.1], "rotation": [0, -20, 0], "components": [ { "type": "Mesh Renderer", "mesh": "power_supply", "material": "power_supply" } ] },
+          { "name": "keyboard", "position": [0, 0.9, 0.2], "components": [ { "type": "Mesh Renderer", "mesh": "keyboard", "material": "keyboard" } ] }
+        ]
       },
       "exit": {
         // A trigger that fills the cell, and a sign on the wall behind it (toward -Z)

@@ -44,12 +44,13 @@ void PlayState::on_initialize() {
 void PlayState::on_draw(float delta_time) {
     // Systems: the controllers (the player's only chooses a velocity), then everything with a
     // Movement component and the doors, then collision, which moves the player and stops it at walls,
-    // and last the weapon, which shoots from where the camera ended up
+    // then the rules for what it touched, and last the weapon, which shoots from where the camera ended up
     player_controller.update(&world, delta_time);
     camera_controller.update(&world, delta_time);
     movement_system.update(&world, delta_time);
     door_system.update(&world, application->keyboard, delta_time);
     collision_system.update(&world, delta_time);
+    game_logic_system.update(&world, collision_system.trigger_events);
     weapon_system.update(&world, application->mouse, delta_time);
     if(application->keyboard.just_pressed(GLFW_KEY_P)) print_debug_info();
 
@@ -83,7 +84,9 @@ void PlayState::print_debug_info() {
     if(Entity* player = find_player_entity(world)) {
         if(HealthComponent* health = player->get_component<HealthComponent>())
             printf("Health %g, armor %g\n", health->health, health->armor);
-        for(auto& [type, count] : player->get_component<PlayerComponent>()->ammo) printf("%s: %d\n", type.c_str(), count);
+        PlayerComponent* inventory = player->get_component<PlayerComponent>();
+        for(auto& [type, count] : inventory->ammo) printf("%s: %d\n", type.c_str(), count);
+        for(const std::string& key : inventory->keys) printf("%s keycard\n", key.c_str());
     }
     fflush(stdout); // show it now, even when the output goes to a file
 }

@@ -59,7 +59,12 @@
   },
   "meshes": {
     "SHOT": { "frame": "A", "depth": 5 },
-    "PISF": { "frame": "A", "depth": 1 }
+    "PISF": { "frame": "A", "depth": 1 },
+    "SHEL": { "frame": "A", "depth": 4 },
+    "STIM": { "frame": "A", "depth": 6 },
+    "MEDI": { "frame": "A", "depth": 8 },
+    "ARM1": { "frame": "A", "depth": 8 },
+    "RKEY": { "frame": "A", "depth": 2 }
   },
   "graphics": [
     "STTNUM0", "STTNUM1", "STTNUM2", "STTNUM3", "STTNUM4", "STTNUM5", "STTNUM6", "STTNUM7", "STTNUM8", "STTNUM9",

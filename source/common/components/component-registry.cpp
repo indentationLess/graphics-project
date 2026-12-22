@@ -11,6 +11,7 @@
 #include "light.hpp"
 #include "mesh-renderer.hpp"
 #include "movement.hpp"
+#include "pickup.hpp"
 #include "player.hpp"
 #include "weapon.hpp"
 
@@ -27,6 +28,7 @@ Component* create_component(const std::string& type) {
         {"Door", []() -> Component* { return new DoorComponent(); }},
         {"Health", []() -> Component* { return new HealthComponent(); }},
         {"Weapon", []() -> Component* { return new WeaponComponent(); }},
+        {"Pickup", []() -> Component* { return new PickupComponent(); }},
     };
     auto found = factories.find(type);
     if(found == factories.end()) {

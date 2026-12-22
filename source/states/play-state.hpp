@@ -6,13 +6,14 @@
 #include "../common/systems/door.hpp"
 #include "../common/systems/forward-renderer.hpp"
 #include "../common/systems/free-camera-controller.hpp"
+#include "../common/systems/game-logic.hpp"
 #include "../common/systems/movement.hpp"
 #include "../common/systems/player-controller.hpp"
 #include "../common/systems/weapon.hpp"
 
 // The state that runs a scene: loads the config's "scene" (assets, prefabs, world, level, renderer), then every
 // frame runs the systems in order: player and free camera controllers,
-// movement, doors, collision, weapon, renderer. A scene uses one controller or the other: a "Player" entity or a
+// movement, doors, collision, game logic, weapon, renderer. A scene uses one controller or the other: a "Player" entity or a
 // "Free Camera Controller" on the camera.
 struct PlayState : public State {
     World world;
@@ -22,6 +23,7 @@ struct PlayState : public State {
     MovementSystem movement_system;
     DoorSystem door_system;
     CollisionSystem collision_system;
+    GameLogicSystem game_logic_system;
     WeaponSystem weapon_system;
 
     void on_initialize() override;
@@ -33,6 +35,6 @@ struct PlayState : public State {
 
 private:
     // Debug key P: prints what the center of the screen points at, the triggers being touched,
-    // and the player's health and ammo (until there is a HUD)
+    // and the player's health, ammo and keys (until there is a HUD)
     void print_debug_info();
 };

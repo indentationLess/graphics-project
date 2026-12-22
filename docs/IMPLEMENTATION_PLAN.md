@@ -53,6 +53,7 @@ tools/                          # all offline; outputs are committed, so buildin
   import_freedoom.py            # Freedoom repo -> RGBA textures, flats, sky, sprite atlases (3C)
   make_pbr_maps.py              # albedo -> specular, roughness, AO, emissive + material JSON (3C)
   sprite_to_mesh.py             # sprite -> extruded OBJ for pickups and weapons (3D)
+  import_blend.py               # Blender props (panels-and-things.blend) -> OBJ, textures, materials
   grid_to_udmf.py               # our level grid -> ViZDoom WAD, for training (4.5)
   train_policy.py               # offline, MLP enemy training and distillation
   extract_connectome.py         # offline, fly brain only
@@ -261,7 +262,7 @@ _Checkpoint:_ a test room with 1 directional, 3 colored point lights and 1 spot 
 
 | Spec requirement               | How we satisfy it                                                                                                                                                                                                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3D models                      | weapons and pickups as OBJ meshes extruded from Freedoom sprites (3D), props and doors from CC0 packs (Kenney, Quaternius) retextured with Freedoom art. **Decided:** enemies stay billboarded sprites (3D); the 3D-model requirement is covered by everything else |
+| 3D models                      | weapons and pickups as OBJ meshes extruded from Freedoom sprites (3D), electronics props modeled in Blender (`assets/models/panels-and-things.blend`, converted by `tools/import_blend.py`). **Decided:** enemies stay billboarded sprites (3D); the 3D-model requirement is covered by everything else |
 | Multiple lights                | ceiling point lights, flickering red alarm lights, **muzzle-flash point light** (shown for ~50 ms), player **flashlight** (spot light parented to the camera), emissive exit sign                                                                                                   |
 | Texture types in lit materials | every level surface, sprite and model uses a LitMaterial. Freedoom only provides albedo, so `make_pbr_maps.py` derives the specular, roughness, AO and emissive maps (3C)                                                                                                           |
 | Sky                            | Freedoom sky textures with cylindrical mapping (3C), visible through outdoor courtyards and windows                                                                                                                                                                                 |
@@ -360,8 +361,8 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 7: Pickups and game logic, part 1**
 
-- Pickups (health, armor, ammo, keycard) are extruded meshes (`sprite_to_mesh.py`) with a trigger collider, a spin (`Movement`) and a **bob** (a small `Bob` component or `Movement` with a sine option).
-- **PickupComponent** `{kind, amount, key}` + **GameLogicSystem** reads the trigger events: applies the pickup, then `mark_for_removal`. The player's inventory (ammo, keys) lives on `PlayerComponent`.
+- Pickups (health, armor, ammo, keycard) are extruded meshes (`sprite_to_mesh.py`) with a trigger collider, a spin (`Movement`) and a **bob** (`bobHeight` and `bobTime` on `Movement`).
+- **PickupComponent** `{kind, name, amount}` (`name` is which ammo or key) + **GameLogicSystem** reads the trigger events: applies the pickup, then `mark_for_removal`. The player's inventory (ammo, keys) lives on `PlayerComponent`.
 - The keycard opens the matching locked door (Step 5).
 - _Checkpoint:_ pick up ammo and the keycard, open the locked door with it.
 
