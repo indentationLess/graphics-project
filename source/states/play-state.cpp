@@ -5,6 +5,7 @@
 #include "../common/asset-loader.hpp"
 #include "../common/components/camera.hpp"
 #include "../common/components/player.hpp"
+#include "../common/level-builder.hpp"
 
 // The entity holding the first camera in the world (the one the renderer uses), or null
 static Entity* find_camera_entity(World& world) {
@@ -25,7 +26,12 @@ void PlayState::on_initialize() {
 
     // Assets first: the components look their mesh/material up by name while being deserialized
     deserialize_all_assets(scene["assets"]);
+    world.prefabs = scene["prefabs"];
     world.deserialize(scene["world"]);
+    // One texture pixel is one Doom unit; this is how big that is in the world
+    float meters_per_doom_unit = scene.value("metersPerDoomUnit", 1.0f / 32.0f);
+    LevelBuilder level_builder;
+    level_builder.build(&world, scene["level"], meters_per_doom_unit);
     printf("Loaded %zu entities\n", world.entities.size());
 
     renderer.initialize(scene["renderer"]);

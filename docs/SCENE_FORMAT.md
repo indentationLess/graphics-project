@@ -21,6 +21,9 @@ The file is JSON. `//` and `/* */` comments are allowed. If the file has a synta
   "window": { ... },   // the game window
   "scene":  {
     "assets":   { ... },  // everything that gets loaded: shaders, textures, samplers, meshes, materials
+    "prefabs":  { ... },  // entity templates
+    "level":    { ... },  // a map drawn as text, turned into walls, floors and prefabs
+    "metersPerDoomUnit": 0.03125, // the size of one texture pixel in the level (default 1/32)
     "renderer": { ... },  // how the forward renderer draws: clear color, sky, post-processing
     "world":    [ ... ]   // the entities (a full scene graph)
   }
@@ -188,6 +191,53 @@ An array of entities. Each entity's transform is **relative to its parent**, and
 | `scale` | `[1, 1, 1]` | |
 | `components` | `[]` | what the entity is (below). An entity with no components is an invisible group |
 | `children` | `[]` | entities that move with this one |
+| `prefab` | none | start from this entry of `scene.prefabs` (below) |
+
+### Prefabs
+
+`scene.prefabs` holds entity templates by name. An entity with `"prefab": "name"` starts as a copy of the template, and its own settings go on top:
+
+- simple settings (`name`, `position`, `scale`...) replace the prefab's;
+- components are merged by `type`: `{ "type": "Light", "intensity": 5 }` only changes the intensity of the prefab's light. A type the prefab doesn't have is added;
+- children are added to the prefab's children.
+
+A prefab can itself be based on another prefab.
+
+```json
+"prefabs": {
+  "crate":     { "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "crate1" } ] },
+  "big_crate": { "prefab": "crate", "scale": [2, 2, 2] }
+},
+"world": [ { "prefab": "big_crate", "position": [3, 1, 0] } ]
+```
+
+### Level
+
+`scene.level` draws a map as text, seen from above. Columns go toward +X and rows toward +Z, the top-left corner is the world's origin, and the top of the floor is at y = 0.
+
+```json
+"level": {
+  "cellSize": 64,
+  "wallHeight": 128,
+  "walls":  { "#": "startan3" },
+  "floors": { ".": { "floor": "floor4_8", "ceiling": "ceil3_5" }, ",": { "floor": "flat5_4" } },
+  "spawns": { "P": "player", "L": "ceiling_light" },
+  "grid": [ "#######",
+            "#..L..#",
+            "#..P..#",
+            "#######" ]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `cellSize`, `wallHeight` | in Doom units (texture pixels), multiplied by `metersPerDoomUnit`. Defaults 64 and 128 |
+| `walls` | symbol -> material of a solid wall cell |
+| `floors` | symbol -> `floor` and `ceiling` materials of a walkable cell. Without `ceiling` it is open to the sky |
+| `spawns` | symbol -> prefab, placed in the middle of the cell. The prefab's own `position` is added to that. The floor of a neighboring cell continues under it |
+| `grid` | the map. A space is nothing |
+
+Walls, floors and ceilings get static colliders. Neighboring cells with the same symbol are merged into bigger boxes, and textures keep their size (one pixel = one Doom unit) whatever the box's size. Unknown symbols and floors with no wall beside them print a message.
 
 ### Components
 

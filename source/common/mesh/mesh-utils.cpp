@@ -111,3 +111,39 @@ Mesh load_obj(const char* file_path) {
     mesh.create(vertices, indices);
     return mesh;
 }
+
+Mesh create_box(glm::vec3 min, glm::vec3 max, glm::vec2 texture_size) {
+    // Each face: its normal, and which way is right and up for someone looking at it from outside
+    struct Face { glm::vec3 normal, right, up; };
+    const Face faces[6] = {
+        {{ 0,  0,  1}, { 1, 0,  0}, {0, 1,  0}}, // front
+        {{ 0,  0, -1}, {-1, 0,  0}, {0, 1,  0}}, // back
+        {{ 1,  0,  0}, { 0, 0, -1}, {0, 1,  0}}, // right
+        {{-1,  0,  0}, { 0, 0,  1}, {0, 1,  0}}, // left
+        {{ 0,  1,  0}, { 1, 0,  0}, {0, 0, -1}}, // top
+        {{ 0, -1,  0}, { 1, 0,  0}, {0, 0,  1}}, // bottom
+    };
+    // The four corners, counter-clockwise: how far along right and up
+    const glm::vec2 corners[4] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+
+    glm::vec3 center = (min + max) * 0.5f, half_size = (max - min) * 0.5f;
+    std::vector<Vertex> vertices;
+    std::vector<uint16_t> indices;
+    for(const Face& face : faces) {
+        uint16_t first = (uint16_t)vertices.size();
+        for(glm::vec2 corner : corners) {
+            Vertex vertex;
+            vertex.position = (face.normal + face.right * corner.x + face.up * corner.y) * half_size;
+            vertex.color = {255, 255, 255, 255};
+            vertex.normal = face.normal;
+            // How far the corner is from the world's origin along the face, measured in textures
+            glm::vec3 world_position = center + vertex.position;
+            vertex.tex_coord = glm::vec2(glm::dot(world_position, face.right), glm::dot(world_position, face.up)) / texture_size;
+            vertices.push_back(vertex);
+        }
+        for(int i : {0, 1, 2, 2, 3, 0}) indices.push_back((uint16_t)(first + i));
+    }
+    Mesh mesh;
+    mesh.create(vertices, indices);
+    return mesh;
+}

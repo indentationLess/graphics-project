@@ -275,8 +275,11 @@ _Checkpoint:_ a test room with 1 directional, 3 colored point lights and 1 spot 
 
 ```jsonc
 "level": {
-  "cellSize": 3.0,
-  "legend": { "#": "wall_concrete", "D": "door_red", "P": "player_spawn", "E": "enemy_imp", "K": "keycard", "X": "exit", "L": "ceiling_light" },
+  "cellSize": 64, "wallHeight": 128,                          // in Doom units
+  "walls":  { "#": "startan3" },                              // symbol -> material
+  "floors": { ".": { "floor": "floor4_8", "ceiling": "ceil3_5" },
+              ",": { "floor": "flat5_4" } },                  // no ceiling: open to the sky
+  "spawns": { "D": "door_red", "P": "player", "E": "enemy_imp", "K": "keycard", "X": "exit", "L": "ceiling_light" },
   "grid": [
     "##########",
     "#P..L...E#",
@@ -286,7 +289,7 @@ _Checkpoint:_ a test room with 1 directional, 3 colored point lights and 1 spot 
 }
 ```
 
-Each legend symbol names an **entity prefab** defined elsewhere in the same JSON (components plus materials). The builder places the prefab at `(col, row) * cellSize` and merges adjacent wall cells into larger boxes, which cuts both draw calls and collider count.
+Wall and floor symbols name a material. Each spawn symbol names an **entity prefab** defined elsewhere in the same JSON (components plus materials). The builder places the prefab in the middle of its cell and merges adjacent wall cells into larger boxes, which cuts both draw calls and collider count.
 
 **Systems to add** (in update order):
 
@@ -331,12 +334,12 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 4: Prefabs and the level builder**
 
-- Scene JSON gains a `"prefabs"` block: named entity templates (components and children). An entity can say `"prefab": "wall_concrete"` and override fields, and the level legend points at prefabs.
+- Scene JSON gains a `"prefabs"` block: named entity templates (components and children). An entity can say `"prefab": "crate"` and override fields, and the level's `"spawns"` point at prefabs.
 - **LevelBuilder** reads the `"level"` block (format above) when the scene loads:
   - floor and ceiling entities for every walkable cell, using the floor/ceiling flats;
   - wall cells merged greedily into the largest rectangles (fewer draw calls and colliders), each with a static box collider;
   - spawn markers (`P`, `E`, `K`, `X`, `L`...) instantiate their prefab at the cell center;
-  - the UVs of a merged wall are scaled with its size so the texture keeps its pixel density (the `"uvScale"` of its Mesh Renderer, added in Step 3).
+  - the UVs of a merged wall are scaled with its size so the texture keeps its pixel density (a generated mesh per box, whose UVs come from world positions, so textures also continue from one box to the next).
 - `"metersPerDoomUnit"` scales `cellSize`, sprites and extruded meshes (3C).
 - _Checkpoint:_ the `"level"` block in `config/phase3b-game.json` builds a small walkable map from its ASCII grid with ceiling lights, and the player collides with its walls.
 

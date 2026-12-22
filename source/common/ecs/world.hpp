@@ -13,6 +13,8 @@ struct World {
     std::vector<Entity*> entities;
     // Entities to delete at the end of the frame (see mark_for_removal)
     std::unordered_set<Entity*> marked_for_removal;
+    // The scene file's "prefabs": entity templates by name (see expand_prefab)
+    nlohmann::json prefabs;
 
     // Always create entities through the world, so it can draw and delete them
     Entity* add_entity() {
@@ -39,9 +41,18 @@ struct World {
 
     // Creates the entities of a scene-file array, as children of `parent` (null = roots).
     // Each entity's "children" array is read the same way, so a whole scene graph
-    // can be written in the file:
+    // can be written in the file. An entity can also be based on a prefab.
     // [ { "name": "island", "components": [...], "children": [ { "name": "tree", ... } ] } ]
     void deserialize(const nlohmann::json& data, Entity* parent = nullptr);
+
+    // If the entity's object says "prefab": "name", returns that prefab with the entity's own
+    // settings on top of it; otherwise returns the object unchanged. What wins:
+    //   - simple settings (name, position...): the entity's
+    //   - components: merged by "type", so { "type": "Light", "intensity": 5 } changes only the
+    //     intensity of the prefab's light. A type the prefab doesn't have is added.
+    //   - children: the entity's are added after the prefab's
+    // A prefab can be based on another prefab in the same way.
+    nlohmann::json expand_prefab(const nlohmann::json& entity_data) const;
 
     // Deletes every entity (and their components)
     void clear() {

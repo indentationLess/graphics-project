@@ -8,7 +8,7 @@
 #include "../common/systems/movement.hpp"
 #include "../common/systems/player-controller.hpp"
 
-// The state that runs a scene: loads the config's "scene" (assets, world, renderer), then every
+// The state that runs a scene: loads the config's "scene" (assets, prefabs, world, level, renderer), then every
 // frame runs the systems in order: player and free camera controllers,
 // movement, collision, renderer. A scene uses one controller or the other: a "Player" entity or a
 // "Free Camera Controller" on the camera.
