@@ -1,9 +1,12 @@
 #include "player-controller.hpp"
 
+#include <algorithm>
+
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include "../components/camera.hpp"
+#include "../components/health.hpp"
 #include "../components/light.hpp"
 
 void PlayerControllerSystem::update(World* world, float delta_time) {
@@ -29,9 +32,20 @@ void PlayerControllerSystem::update(World* world, float delta_time) {
 
     application->mouse.lock(application->window); // does nothing if it is already locked
 
+    HealthComponent* health = body->get_component<HealthComponent>();
+    if(health && health->is_dead()) {
+        fall_dead(camera, player, delta_time);
+        return;
+    }
     look(body, camera, player);
     if(camera && application->keyboard.just_pressed(GLFW_KEY_F)) toggle_flashlight(world, camera);
     update_velocity(body, player, delta_time);
+}
+
+void PlayerControllerSystem::fall_dead(Entity* camera, PlayerComponent* player, float delta_time) {
+    player->velocity = glm::vec3(0.0f, player->velocity.y - player->gravity * delta_time, 0.0f);
+    // The head sinks to the floor
+    if(camera) camera->position.y = std::max(camera->position.y - 2.0f * delta_time, 0.3f);
 }
 
 void PlayerControllerSystem::toggle_flashlight(World* world, const Entity* camera) {

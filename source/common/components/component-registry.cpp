@@ -15,6 +15,7 @@
 #include "player.hpp"
 #include "projectile.hpp"
 #include "enemy.hpp"
+#include "exit.hpp"
 #include "brain.hpp"
 #include "sprite-renderer.hpp"
 #include "weapon.hpp"
@@ -33,6 +34,7 @@ Component* create_component(const std::string& type) {
         {"Health", []() -> Component* { return new HealthComponent(); }},
         {"Weapon", []() -> Component* { return new WeaponComponent(); }},
         {"Pickup", []() -> Component* { return new PickupComponent(); }},
+        {"Exit", []() -> Component* { return new ExitComponent(); }},
         {"Enemy", []() -> Component* { return new EnemyComponent(); }},
         {"Brain", []() -> Component* { return new BrainComponent(); }},
         {"Projectile", []() -> Component* { return new ProjectileComponent(); }},

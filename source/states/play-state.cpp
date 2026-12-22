@@ -52,7 +52,9 @@ void PlayState::on_draw(float delta_time) {
     enemy_ai_system.update(&world, delta_time);
     door_system.update(&world, application->keyboard, delta_time);
     collision_system.update(&world, delta_time);
-    game_logic_system.update(&world, collision_system.trigger_events);
+    GameResult result = game_logic_system.update(&world, collision_system.trigger_events, delta_time);
+    if(result == GameResult::WON) show_screen("win");
+    if(result == GameResult::LOST) show_screen("game-over");
     projectile_system.update(&world, delta_time);
     weapon_system.update(&world, application->mouse, delta_time);
     sprite_animation_system.update(&world, delta_time);
@@ -66,6 +68,16 @@ void PlayState::on_draw(float delta_time) {
         world.delete_marked_entities();
         collision_system.build_grid(&world); // a deleted crate must not leave an invisible wall
     }
+}
+
+bool PlayState::show_screen(const std::string& screen) {
+    if(!application->config.contains("screens") || !application->config["screens"].contains(screen)) return false;
+    application->change_state(screen);
+    return true;
+}
+
+bool PlayState::on_escape() {
+    return show_screen("menu");
 }
 
 void PlayState::print_debug_info() {

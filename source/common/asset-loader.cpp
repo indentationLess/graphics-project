@@ -38,6 +38,7 @@ void deserialize_all_assets(const nlohmann::json& scene_data) {
     if(data.contains("samplers")) AssetLoader<Sampler>::deserialize(data["samplers"]);
     if(data.contains("meshes")) AssetLoader<Mesh>::deserialize(data["meshes"]);
     if(data.contains("sprites")) AssetLoader<SpriteAtlas>::deserialize(data["sprites"]);
+    if(data.contains("fonts")) AssetLoader<Font>::deserialize(data["fonts"]);
     if(data.contains("materials")) AssetLoader<Material>::deserialize(data["materials"]);
 }
 
@@ -49,4 +50,5 @@ void clear_all_assets() {
     AssetLoader<Sampler>::clear();
     AssetLoader<Mesh>::clear();
     AssetLoader<SpriteAtlas>::clear();
+    AssetLoader<Font>::clear();
 }

@@ -3,7 +3,8 @@
   textures/<name>_albedo.png   walls (assembled from their patches) and flats; skies are <name>.png
   sprites/<actor>_albedo.png   every frame of an actor packed into one atlas
   sprites/<actor>.json         where each frame is in the atlas (see import_actor)
-  graphics/<name>.png          HUD digits and icons
+  graphics/<name>.png          HUD digits, icons and menu backgrounds
+  graphics/stcfn.png, .json    Doom's small font in one texture (see import_font)
   COPYING.adoc, CREDITS        Freedoom's license asks us to ship these with the art
 
 Everything is converted from Doom's 256-color palette to RGBA. The outputs are committed, so only
@@ -93,6 +94,24 @@ def fill_transparent_colors(image):
         color[new] = total[new] / count[new][:, None]
         known = known | new
     return Image.fromarray(np.dstack([color, pixels[..., 3]]).round().astype(np.uint8))
+
+
+def import_font():
+    """Puts the letters STCFN033 to STCFN095 (the number is the ASCII code) in rows of 16.
+    They are red; made white here, so the game can draw them in any color."""
+    letters = {chr(code): load("graphics", f"stcfn{code:03d}") for code in range(33, 96)}
+    cell, height = 12, max(image.height for image in letters.values())
+    atlas = Image.new("RGBA", (16 * cell, 4 * cell))
+    glyphs = {}
+    for i, (letter, image) in enumerate(letters.items()):
+        pixels = np.asarray(image).astype(np.float32)
+        brightness = pixels[..., :3].max(-1)
+        white = np.dstack([brightness * 255 / brightness.max()] * 3 + [pixels[..., 3]]).round().astype(np.uint8)
+        x, y = i % 16 * cell, i // 16 * cell
+        atlas.paste(Image.fromarray(white), (x, y))
+        glyphs[letter] = {"width": image.width, "uv": [x / atlas.width, 1 - (y + height) / atlas.height,
+                                                       (x + image.width) / atlas.width, 1 - y / atlas.height]}
+    return atlas, {"texture": "freedoom/graphics/stcfn.png", "height": height, "spaceWidth": 4, "glyphs": glyphs}
 
 
 def import_wall(name, definitions):
@@ -191,6 +210,10 @@ def main():
 
     for name in manifest["graphics"]:
         load("graphics", name).save(OUT / f"graphics/{name.lower()}.png")
+
+    atlas, description = import_font()
+    atlas.save(OUT / "graphics/stcfn.png")
+    (OUT / "graphics/stcfn.json").write_text(json.dumps(description, indent=1) + "\n")
 
     for name in ("COPYING.adoc", "CREDITS"): shutil.copyfile(FREEDOOM / name, OUT / name)
     print(f"Imported {len(manifest['walls'])} walls, {len(manifest['flats'])} flats, {len(manifest['skies'])} skies, "

@@ -20,8 +20,10 @@ struct Application;
 //   on_draw(dt):     every frame, with the seconds since the last frame (update + render)
 //   on_destroy():    when the state ends (free everything on_initialize created)
 //   on_reload():     when the config file changes or F5 is pressed (default: destroy + initialize)
+//   on_escape():     when ESC is pressed; return true if the state did something with it (default: quit)
 struct State {
     Application* application = nullptr;
+    std::string name; // the one it was registered under
 
     virtual void on_initialize() {}
     virtual void on_draw(float /*delta_time*/) {}
@@ -30,6 +32,8 @@ struct State {
         on_destroy();
         on_initialize();
     }
+
+    virtual bool on_escape() { return false; }
 
     virtual ~State() {}
 };
@@ -40,12 +44,12 @@ struct State {
 //   application.register_state<PlayState>("play");
 //   return application.run("config/level.json", "play");
 //
-// Keys handled here for every state: ESC quits, F5 reloads the config file.
+// Keys handled here for every state: ESC quits (unless the state uses it), F5 reloads the config file.
 // The config file is also checked twice a second and reloaded automatically when it is saved.
 struct Application {
     GLFWwindow* window = nullptr;
     std::string config_path;
-    nlohmann::json config; // the whole config file: "window" and "scene"
+    nlohmann::json config; // the whole config file: "window", "firstState", "screens" and "scene"
     Keyboard keyboard;
     Mouse mouse;
 
@@ -59,6 +63,7 @@ struct Application {
     void register_state(const std::string& name) {
         T* state = new T();
         state->application = this;
+        state->name = name;
         states[name] = state;
     }
 
@@ -66,7 +71,8 @@ struct Application {
     // state can call this from its own on_draw without destroying itself halfway through.
     void change_state(const std::string& name);
 
-    // Opens the window described by the config file, starts `first_state`, runs the game loop
+    // Opens the window described by the config file, starts its "firstState" (or `first_state` if the
+    // file doesn't say), runs the game loop
     // until the window closes, then cleans up. Returns the program's exit code.
     int run(const std::string& config_path, const std::string& first_state);
 

@@ -26,6 +26,8 @@ struct PlayerControllerSystem {
 private:
     // Mouse: turns the body left/right and tilts the camera up/down
     void look(Entity* body, Entity* camera, const PlayerComponent* player);
+    // A dead player falls over and can no longer look or walk
+    void fall_dead(Entity* camera, PlayerComponent* player, float delta_time);
     // F: switches every spot light that is a child of the camera
     void toggle_flashlight(World* world, const Entity* camera);
     // Keyboard and gravity: decides the player's velocity, but moves nothing:

@@ -25,6 +25,9 @@ add_executable(game
    source/common/asset-loader.cpp
    source/common/sprite/sprite-atlas.cpp
    source/common/ai/fsm-brain.cpp
+   source/common/ui/font.cpp
+   source/common/ui/canvas.cpp
+   source/states/menu-state.cpp
    source/common/systems/combat.cpp
    source/common/systems/enemy-ai.cpp
    source/common/systems/projectile.cpp

@@ -16,7 +16,7 @@
 //
 // Scene file: { "type": "Player", "moveSpeed": 4, "runSpeed": 7, "jumpSpeed": 5, "gravity": 15,
 //               "eyeHeight": 1.6, "mouseSensitivity": 0.002, "keys": ["red"],
-//               "ammo": { "shells": 20 } }
+//               "ammo": { "shells": 20 }, "deathDelay": 2 }
 struct PlayerComponent : public Component {
     float move_speed = 4.0f;          // units per second
     float run_speed = 7.0f;           // units per second while Shift is held
@@ -24,6 +24,7 @@ struct PlayerComponent : public Component {
     float gravity = 15.0f;            // units per second^2, pulling down
     float eye_height = 1.6f;          // how high the camera is above the feet
     float mouse_sensitivity = 0.002f; // radians of turn per pixel of mouse movement
+    float death_delay = 2.0f;         // seconds between dying and the game-over screen
 
     std::vector<std::string> keys; // the keycards the player holds (in the file: the ones to start with)
     std::unordered_map<std::string, int> ammo; // how many shots of each ammo type are left
@@ -31,6 +32,7 @@ struct PlayerComponent : public Component {
     // State, changed every frame (not read from the file)
     glm::vec3 velocity = glm::vec3(0.0f); // units per second, in world space
     bool on_ground = false;               // standing on something, so a jump is allowed
+    float time_dead = 0.0f;               // seconds since dying
 
     bool has_key(const std::string& key) const {
         return std::find(keys.begin(), keys.end(), key) != keys.end();
@@ -44,6 +46,7 @@ struct PlayerComponent : public Component {
         gravity = data.value("gravity", gravity);
         eye_height = data.value("eyeHeight", eye_height);
         mouse_sensitivity = data.value("mouseSensitivity", mouse_sensitivity);
+        death_delay = data.value("deathDelay", death_delay);
         keys = data.value("keys", keys);
         ammo = data.value("ammo", ammo);
     }

@@ -19,6 +19,8 @@ The file is JSON. `//` and `/* */` comments are allowed. If the file has a synta
 ```jsonc
 {
   "window": { ... },   // the game window
+  "firstState": "menu", // what to start with: "play" (default), "menu", "win" or "game-over"
+  "screens": { ... },  // the menu, win and game-over pages
   "scene":  {
     "assets":   { ... },  // everything that gets loaded: shaders, textures, samplers, meshes, materials
     "prefabs":  { ... },  // entity templates
@@ -38,11 +40,27 @@ The file is JSON. `//` and `/* */` comments are allowed. If the file has a synta
 | `size` | `[width, height]` | `[1280, 720]` | window size in pixels (ignored when fullscreen) |
 | `fullscreen` | bool | `false` | fullscreen on the main monitor at its current resolution |
 
+## `screens`
+
+The pages around the game: `menu`, `win` and `game-over`. `assets` is an assets block (see below) that every page loads; it needs a `ui` shader (`shaders/ui.vert` + `shaders/textured.frag`) and a font called `small`. Without a `win` or `game-over` page, the scene simply goes on after winning or dying; without a `menu`, ESC quits the game instead of going there.
+
+| Key of a page | Default | Meaning |
+|---|---|---|
+| `background` | none (black) | texture that covers the screen |
+| `backgroundTint` | `[1, 1, 1, 1]` | multiplied with it, e.g. to darken it |
+| `texts` | `[]` | lines of text: `{ "text", "position", "scale" (1), "color" ([1, 1, 1, 1]) }` |
+| `options` | `[]` | what the player can choose: `{ "text", "action" }`. The action is the state to switch to (`play`, `menu`, `win`, `game-over`) or `quit` |
+| `optionsPosition` | `[0, 100]` | the first option; the others are below it |
+| `cursor` | none | texture drawn next to the selected option |
+| `escape` | `"quit"` | the action of the ESC key |
+
+The screen is always 180 units high. Positions are `[X from the middle, Y from the top]`, and text is centered on its position.
+
 ## `scene.assets`
 
 Every asset has a **name** (its key), and the rest of the file refers to it by that name. `"include": ["freedoom/materials.json"]` first reads more assets blocks from files in `assets/`. The scene's own entries win over included ones, down to single settings: `"materials": { "startan3": { "tint": [1, 0, 0, 1] } }` only changes the tint of an included material. `freedoom/materials.json` is generated from `assets/freedoom-manifest.json` (see `tools/make_pbr_maps.py`) and needs the scene to define the `lit` shader.
 
-They are loaded in this order: shaders, textures, samplers, meshes, sprites, materials. Materials come last because they refer to the others.
+They are loaded in this order: shaders, textures, samplers, meshes, sprites, fonts, materials. Materials come last because they refer to the others.
 
 ### `shaders`
 
@@ -87,6 +105,14 @@ The path of a sprite's `.json` file, which says where each of its pictures is in
 
 ```json
 "poss": "freedoom/sprites/poss.json"
+```
+
+### `fonts`
+
+The path of a font's `.json` file, which names its texture and says where each letter is. `freedoom/graphics/stcfn.json` is Doom's small font (capitals only), made by `tools/import_freedoom.py`.
+
+```json
+"small": "freedoom/graphics/stcfn.json"
 ```
 
 ### `materials`
@@ -255,10 +281,11 @@ Walls, floors and ceilings get static colliders. Neighboring cells with the same
 | `"Sprite Renderer"` | `atlas`, `material` (names), `pixelSize` (1/32 units), `standing` (true: a picture that reaches below the origin is lifted onto the floor; false for flying things), `animation` (the one to start with), `animations` (name -> `{ "frames": "ABCD", "frameTime": 0.15, "loop": true }`) | draws the entity as a flat animated picture that turns toward the camera but stays upright. It shows the side the camera sees: the entity faces its own -Z axis, and its origin is between the feet. The material must be `lit` with the `sprite` shader (`shaders/sprite.vert` + `shaders/lit.frag`), like the generated ones. The entity's `scale` is ignored |
 | `"Enemy"` | `sightRange` (20), `attackRange` (15), `attackCooldown` (1.5 s), `attackDelay` (0.25 s from the start of the attack animation to the shot), `moveSpeed` (2), `turnSpeed` (180 degrees/s), `gravity` (15), `damage` (8) and `spread` (4 degrees) of its bullets, `projectile` (a prefab to throw instead of shooting bullets), `eyeHeight` (1.5), `painChance` (0.75), `memory` (8 s) | an enemy that hunts the player. It notices the player in front of it with nothing in between, or when it is hit, and searches the place where it last saw the player. Needs a `"Brain"`, a `"Health"` and a moving box `"Collider"`, and must be a root. Its sprite plays `idle`, `walk`, `attack`, `pain` and `death`; a dead enemy stays as a corpse without a collider |
 | `"Brain"` | `kind` (`"fsm"`) | what makes the enemy's decisions |
+| `"Exit"` | `requiredKey` (none) | the player wins by touching it, if they have the key: the game switches to the `win` screen. Needs a `trigger` `"Collider"` |
 | `"Projectile"` | `speed` (9), `damage` (12), `lifetime` (5 s) | for prefabs thrown by enemies: flies straight, damages the first collider in its way and plays its sprite's `explode` animation. Needs no `"Collider"`. Give it a `"Light"` to light up what it passes |
 | `"Camera"` | `cameraType` (`"perspective"` / `"orthographic"`), `fovY` (degrees, default 60), `orthographicHeight` (default 10), `near` (0.1), `far` (100) | the first camera in the world is the one the renderer uses. It looks down the entity's -Z axis, with +Y up |
 | `"Free Camera Controller"` | `mouseSensitivity` (0.01 radians per pixel), `normalMovementSpeed` (1), `runMovementSpeed` (5) | hold the left mouse button to look; WASD move, Q/E up/down, Shift runs |
-| `"Player"` | `moveSpeed` (4), `runSpeed` (7), `jumpSpeed` (5), `gravity` (15), `eyeHeight` (1.6), `mouseSensitivity` (0.002 radians per pixel), `keys` ([], the keycards held at the start), `ammo` ({}, e.g. `{ "shells": 20 }`) | the player's body, with its origin at the feet. Give it a child with a `"Camera"`, which is placed at `eyeHeight`. The mouse looks (the cursor is locked), WASD walk, Shift runs, Space jumps, F switches a spot `"Light"` that is a child of the camera (the flashlight). The body's Y rotation is the starting heading, the camera's X rotation the starting tilt. Use this or the free camera in a scene, not both. The entity must be a root and needs a `"Collider"` |
+| `"Player"` | `moveSpeed` (4), `runSpeed` (7), `jumpSpeed` (5), `gravity` (15), `eyeHeight` (1.6), `mouseSensitivity` (0.002 radians per pixel), `keys` ([], the keycards held at the start), `ammo` ({}, e.g. `{ "shells": 20 }`), `deathDelay` (2 seconds from dying to the `game-over` screen) | the player's body, with its origin at the feet. Give it a child with a `"Camera"`, which is placed at `eyeHeight`. The mouse looks (the cursor is locked), WASD walk, Shift runs, Space jumps, F switches a spot `"Light"` that is a child of the camera (the flashlight). The body's Y rotation is the starting heading, the camera's X rotation the starting tilt. Use this or the free camera in a scene, not both. The entity must be a root and needs a `"Collider"` |
 | `"Health"` | `health` (100), `maxHealth` (100, or `health` if higher), `armor` (0), `maxArmor` (100, or `armor` if higher), `removeOnDeath` (false) | can be damaged. Armor takes a third of each hit until it runs out. `removeOnDeath` deletes the entity at 0 health (crates) |
 | `"Weapon"` | `damage` (10, per pellet), `pellets` (1), `spread` (0 degrees), `range` (50), `fireRate` (2 per second), `ammoType` (none = endless), `muzzle` (child name), `flashTime` (0.05 s), `recoilDistance` (0.05), `recoilAngle` (10 degrees) | a gun, on a child of the player's camera. The left mouse button fires `pellets` rays from the camera, which damage the first collider they hit if it has `"Health"`. The child named `muzzle` has its light and mesh switched on during the flash |
 | `"Pickup"` | `kind` (`"health"` / `"armor"` / `"ammo"` / `"key"`), `amount` (1), `name` (which ammo or key) | collected by the player on touch, then deleted. Health and armor stay if the player is already full. Needs a `trigger` `"Collider"` |

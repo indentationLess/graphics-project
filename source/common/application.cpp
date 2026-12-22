@@ -118,7 +118,7 @@ int Application::run(const std::string& config_path, const std::string& first_st
     }
     glfwSwapInterval(1); // vsync
 
-    change_state(first_state);
+    change_state(config.value("firstState", first_state));
     float last_frame_time = (float)glfwGetTime();
 
     //  game loop
@@ -138,7 +138,7 @@ int Application::run(const std::string& config_path, const std::string& first_st
         }
 
         // Keys every state shares
-        if(keyboard.just_pressed(GLFW_KEY_ESCAPE)) glfwSetWindowShouldClose(window, GLFW_TRUE);
+        if(keyboard.just_pressed(GLFW_KEY_ESCAPE) && !(current_state && current_state->on_escape())) glfwSetWindowShouldClose(window, GLFW_TRUE);
         if(keyboard.just_pressed(GLFW_KEY_F5)) {
             reload();
             loaded_something = true;

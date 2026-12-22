@@ -39,7 +39,7 @@ source/
                  collision, player-controller, weapon, enemy-ai, game-logic
     ai/          enemy-brain interface, fsm, mlp, (optional) onnx and connectome brains
     deserialize-utils.hpp       # json <-> glm helpers
-  states/  menu-state, play-state, game-over-state
+  states/  menu-state (menu, win and game-over), play-state
 assets/
   shaders/  models/  textures/  sprites/  brains/
   freedoom/                     # COPYING.adoc + CREDITS copied from the Freedoom repo
@@ -384,8 +384,8 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 10: Win, lose and states**
 
-- GameLogicSystem: health 0 → `change_state("game-over")`; the exit trigger with the keycard → `change_state("win")`.
-- **MenuState** (start, quit, credits line for Freedoom), **GameOverState** and **WinState** (restart, back to menu). They can be simple scenes of their own (each a block in `config/phase3b-game.json`), drawn with the HUD renderer from Step 11 or with plain textured quads until then.
+- GameLogicSystem: health 0 → the `game-over` state; the exit trigger (an `Exit` component) with the keycard → the `win` state.
+- **MenuState** shows the menu (start, quit, credits line for Freedoom), game-over and win pages (restart, back to menu). One class registered three times: what a page shows is its block in the config's `"screens"`. Drawn with a 2D `Canvas` (textured quads and Doom's font), which the HUD in Step 11 reuses.
 - _Checkpoint:_ the full loop: menu → level 1 → die or win → menu, with no restart of the program.
 
 **Step 11: HUD and post-processing chain**

@@ -38,8 +38,13 @@ struct PlayState : public State {
     // Rebuilds the scene from the (re-read) config file but keeps the camera (and the player) where it was,
     // so tuning the scene doesn't throw away the view you were looking from
     void on_reload() override;
+    // ESC goes back to the menu, if the config has one
+    bool on_escape() override;
 
 private:
+    // Switches to one of the config's "screens" at the end of the game. Returns false if it doesn't have
+    // that screen (a test scene): then the scene just goes on.
+    bool show_screen(const std::string& screen);
     // Debug key P: prints what the center of the screen points at, the triggers being touched,
     // and the player's health, ammo and keys (until there is a HUD)
     void print_debug_info();

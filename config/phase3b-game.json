@@ -1,12 +1,73 @@
 // Phase 3B: the game's one working scene. Every step adds its features here.
-// So far: the player (mouse looks, WASD walk, Shift runs, Space jumps) and a level built from
-// the map in "level", with Freedoom art under a Freedoom sky. Press P to print what the center of the
+// "screens" are the menu, win and game-over pages; "scene" is the game itself: a level built from
+// the map in "level", with Freedoom art under a Freedoom sky. Find the red keycard and reach the exit.
+// Set "firstState" to "play" to skip the menu while working on the level. Press P to print what the center of the
 // screen points at (and which triggers the player is inside, like the exit).
 {
   "window": {
-    "title": "SWGCG301 Phase 3B",
+    "title": "DOOM AND DESPAIR",
     "size": [1280, 720],
     "fullscreen": false
+  },
+  "firstState": "menu",
+  "screens": {
+    // Loaded by every screen
+    "assets": {
+      "shaders": { "ui": { "vs": "shaders/ui.vert", "fs": "shaders/textured.frag" } },
+      "textures": {
+        "bossback": "freedoom/graphics/bossback.png",
+        "pfub1": "freedoom/graphics/pfub1.png",
+        "endpic": "freedoom/graphics/endpic.png",
+        "m_skull1": "freedoom/graphics/m_skull1.png"
+      },
+      "fonts": { "small": "freedoom/graphics/stcfn.json" }
+    },
+    // The screen is 180 units high. Positions: X from the middle, Y from the top
+    "menu": {
+      "background": "bossback",
+      "backgroundTint": [0.6, 0.6, 0.6, 1],
+      "texts": [
+        { "text": "DOOM AND DESPAIR", "position": [0, 34], "scale": 2, "color": [1, 0.8, 0.3, 1] },
+        { "text": "Find the red keycard and get out", "position": [0, 60], "color": [0.8, 0.8, 0.8, 1] },
+        { "text": "WASD move   Shift run   Space jump", "position": [0, 140], "color": [0.6, 0.6, 0.6, 1] },
+        { "text": "Mouse shoot   E open   F light", "position": [0, 150], "color": [0.6, 0.6, 0.6, 1] },
+        { "text": "Art by the Freedoom project", "position": [0, 167], "color": [0.6, 0.6, 0.6, 1] }
+      ],
+      "cursor": "m_skull1",
+      "optionsPosition": [0, 90],
+      "options": [
+        { "text": "New game", "action": "play" },
+        { "text": "Quit", "action": "quit" }
+      ],
+      "escape": "quit"
+    },
+    "game-over": {
+      "background": "pfub1",
+      "backgroundTint": [0.8, 0.35, 0.3, 1],
+      "texts": [ { "text": "You died", "position": [0, 45], "scale": 4, "color": [1, 0.15, 0.1, 1] } ],
+      "cursor": "m_skull1",
+      "optionsPosition": [0, 105],
+      "options": [
+        { "text": "Try again", "action": "play" },
+        { "text": "Main menu", "action": "menu" }
+      ],
+      "escape": "menu"
+    },
+    "win": {
+      "background": "endpic",
+      "backgroundTint": [0.6, 0.6, 0.6, 1],
+      "texts": [
+        { "text": "You escaped", "position": [0, 45], "scale": 3, "color": [0.4, 1, 0.4, 1] },
+        { "text": "The facility is behind you", "position": [0, 80], "color": [0.8, 0.8, 0.8, 1] }
+      ],
+      "cursor": "m_skull1",
+      "optionsPosition": [0, 105],
+      "options": [
+        { "text": "Play again", "action": "play" },
+        { "text": "Main menu", "action": "menu" }
+      ],
+      "escape": "menu"
+    }
   },
   "scene": {
     "assets": {
@@ -513,7 +574,8 @@
             "size": [2, 2, 2],
             "offset": [0, 1, 0],
             "trigger": true
-          }
+          },
+          { "type": "Exit", "requiredKey": "red" }
         ],
         "children": [
           {

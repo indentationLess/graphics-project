@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../components/health.hpp"
 #include "../components/light.hpp"
 #include "../components/mesh-renderer.hpp"
 #include "../components/player.hpp"
@@ -19,8 +20,11 @@ void WeaponSystem::update(World* world, const Mouse& mouse, float delta_time) {
         Entity* body = camera ? camera->parent : nullptr;
         PlayerComponent* player = body ? body->get_component<PlayerComponent>() : nullptr;
 
+        HealthComponent* health = body ? body->get_component<HealthComponent>() : nullptr;
+        bool alive = !health || !health->is_dead();
+
         weapon->cooldown = std::max(weapon->cooldown - delta_time, 0.0f);
-        if(player && mouse.is_pressed(GLFW_MOUSE_BUTTON_LEFT) && weapon->cooldown == 0.0f) {
+        if(player && alive && mouse.is_pressed(GLFW_MOUSE_BUTTON_LEFT) && weapon->cooldown == 0.0f) {
             bool needs_ammo = !weapon->ammo_type.empty();
             if(!needs_ammo || player->ammo[weapon->ammo_type] > 0) {
                 if(needs_ammo) player->ammo[weapon->ammo_type]--;
