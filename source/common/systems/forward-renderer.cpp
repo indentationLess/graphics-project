@@ -35,62 +35,7 @@ void ForwardRenderer::initialize(const nlohmann::json& config) {
         sky_horizon = sky.value("horizon", sky_horizon);
     }
 
-    if(config.contains("postprocess")) {
-        const nlohmann::json& postprocess = config["postprocess"];
-        Shader* shader = AssetLoader<Shader>::get(postprocess.value("shader", ""));
-        if(shader) {
-            postprocess_enabled = true;
-
-            // Linear filtering, and clamp so pixels near one edge never read the opposite edge
-            postprocess_sampler.create();
-            postprocess_sampler.set(GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            postprocess_sampler.set(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            postprocess_sampler.set(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            postprocess_sampler.set(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-            // The default pipeline state (no depth test, no culling, no blending) is what a
-            // full-screen copy needs. The texture is set once the render targets exist.
-            postprocess_material.shader = shader;
-            postprocess_material.sampler = &postprocess_sampler;
-
-            if(postprocess.contains("uniforms"))
-                for(auto& [name, value] : postprocess["uniforms"].items())
-                    postprocess_uniforms[name] = value.get<float>();
-
-            glGenVertexArrays(1, &fullscreen_vertex_array);
-        }
-    }
-}
-
-void ForwardRenderer::create_render_targets(glm::ivec2 size) {
-    target_size = size;
-    glGenFramebuffers(1, &postprocess_framebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, postprocess_framebuffer);
-
-    // Color image: what the scene looks like; the post shader reads it as a texture
-    color_target.create(size.x, size.y, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-    // No mipmaps here, so the texture's own min filter must not need them
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color_target.texture, 0);
-
-    // Depth image: the depth test needs one, exactly like the window's own depth buffer
-    depth_target.create(size.x, size.y, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth_target.texture, 0);
-
-    if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        printf("The post-processing framebuffer is incomplete\n");
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-    postprocess_material.texture = &color_target;
-}
-
-void ForwardRenderer::destroy_render_targets() {
-    if(postprocess_framebuffer) glDeleteFramebuffers(1, &postprocess_framebuffer);
-    postprocess_framebuffer = 0;
-    color_target.destroy();
-    depth_target.destroy();
-    target_size = glm::ivec2(0);
+    if(config.contains("postprocess")) postprocess.initialize(config["postprocess"]);
 }
 
 void ForwardRenderer::send_lights(const LitMaterial* material, glm::vec3 camera_position) {
@@ -253,13 +198,7 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
     glm::mat4 VP = camera->get_view_projection_matrix(glm::vec2(framebuffer_size));
 
     // 3. With post-processing, draw into the offscreen framebuffer (made to match the window)
-    if(postprocess_enabled) {
-        if(target_size != framebuffer_size) {
-            destroy_render_targets();
-            create_render_targets(framebuffer_size);
-        }
-        glBindFramebuffer(GL_FRAMEBUFFER, postprocess_framebuffer);
-    }
+    if(postprocess.is_enabled()) postprocess.begin(framebuffer_size);
     glViewport(0, 0, framebuffer_size.x, framebuffer_size.y);
 
     // 4. Clear. The masks also control glClear: a transparent material leaves the depth mask off,
@@ -297,31 +236,15 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
     for(const RenderCommand& command : transparent_commands)
         draw_command(command, VP, camera_position);
 
-    // 8. Post-process: back to the window, and run the post shader once per screen pixel,
-    //    reading the scene we just drew as a texture
-    if(postprocess_enabled) {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, framebuffer_size.x, framebuffer_size.y);
-        postprocess_material.setup();
-        for(auto& [name, value] : postprocess_uniforms)
-            glUniform1f(postprocess_material.get_uniform_location(name.c_str()), value);
-        glBindVertexArray(fullscreen_vertex_array);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-        glBindVertexArray(0);
-    }
+    // 8. Post-process: apply the effects and put the result in the window
+    if(postprocess.is_enabled()) postprocess.finish(game_values);
 }
 
 void ForwardRenderer::destroy() {
-    destroy_render_targets();
-    postprocess_sampler.destroy();
+    postprocess.destroy();
     sprite_square.destroy();
-    if(fullscreen_vertex_array) glDeleteVertexArrays(1, &fullscreen_vertex_array);
-    fullscreen_vertex_array = 0;
-    postprocess_enabled = false;
     // Back to the defaults, so initialize() can be called again (live reload) without
     // keeping settings that were removed from the file
-    postprocess_material.shader = nullptr;
-    postprocess_uniforms.clear();
     clear_color = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
     sky_ambient = ground_ambient = glm::vec3(0.0f);
     lights.clear();

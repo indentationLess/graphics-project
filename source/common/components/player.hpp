@@ -32,7 +32,15 @@ struct PlayerComponent : public Component {
     // State, changed every frame (not read from the file)
     glm::vec3 velocity = glm::vec3(0.0f); // units per second, in world space
     bool on_ground = false;               // standing on something, so a jump is allowed
+    float damage_flash = 0.0f;            // 1 right after a hard hit, fading to 0: reddens the screen
+    std::string message;                  // shown on the HUD for a few seconds
+    float message_time = 0.0f;            // seconds it stays
     float time_dead = 0.0f;               // seconds since dying
+
+    void show_message(const std::string& text) {
+        message = text;
+        message_time = 3.0f;
+    }
 
     bool has_key(const std::string& key) const {
         return std::find(keys.begin(), keys.end(), key) != keys.end();

@@ -36,6 +36,7 @@ void PlayState::on_initialize() {
     printf("Loaded %zu entities\n", world.entities.size());
 
     renderer.initialize(scene["renderer"]);
+    hud_renderer.initialize(scene["hud"]);
     player_controller.setup(application);
     camera_controller.setup(application->window);
     collision_system.build_grid(&world);
@@ -61,13 +62,34 @@ void PlayState::on_draw(float delta_time) {
     if(application->keyboard.just_pressed(GLFW_KEY_P)) print_debug_info();
 
     glm::ivec2 size = application->get_framebuffer_size();
-    if(size.x > 0 && size.y > 0) // 0 while minimized: nothing to draw into
+    if(size.x > 0 && size.y > 0) { // 0 while minimized: nothing to draw into
+        renderer.game_values = get_game_values();
         renderer.render(&world, size);
+        hud_renderer.render(renderer.game_values, size); // after the effects, so it stays sharp
+    }
 
     if(!world.marked_for_removal.empty()) {
         world.delete_marked_entities();
         collision_system.build_grid(&world); // a deleted crate must not leave an invisible wall
     }
+}
+
+GameValues PlayState::get_game_values() {
+    GameValues values;
+    Entity* entity = find_player_entity(world);
+    if(!entity) return values;
+    PlayerComponent* player = entity->get_component<PlayerComponent>();
+    HealthComponent* health = entity->get_component<HealthComponent>();
+    values.numbers["player.alive"] = !health || !health->is_dead();
+    if(health) {
+        values.numbers["player.health"] = health->health;
+        values.numbers["player.armor"] = health->armor;
+    }
+    values.numbers["player.damage_flash"] = player->damage_flash;
+    for(auto& [type, count] : player->ammo) values.numbers["player.ammo." + type] = (float)count;
+    for(const std::string& key : player->keys) values.numbers["player.key." + key] = 1.0f;
+    if(player->message_time > 0.0f) values.message = player->message;
+    return values;
 }
 
 bool PlayState::show_screen(const std::string& screen) {
@@ -113,6 +135,7 @@ void PlayState::on_destroy() {
     camera_controller.exit();
     collision_system.clear();
     renderer.destroy();
+    hud_renderer.destroy();
     world.clear();
     clear_all_assets();
 }

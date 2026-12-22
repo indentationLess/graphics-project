@@ -1,6 +1,5 @@
 #include "door.hpp"
 
-#include <stdio.h>
 #include <algorithm>
 #include <vector>
 
@@ -18,7 +17,7 @@ static bool is_near(AABB box, const AABB& other, float margin) {
 void DoorSystem::update(World* world, const Keyboard& keyboard, float delta_time) {
     // Everybody a door can react to: the moving bodies, and the player among them
     std::vector<AABB> bodies;
-    const PlayerComponent* player = nullptr;
+    PlayerComponent* player = nullptr;
     AABB player_box;
     for(Entity* entity : world->entities) {
         ColliderComponent* collider = entity->get_component<ColliderComponent>();
@@ -52,10 +51,8 @@ void DoorSystem::update(World* world, const Keyboard& keyboard, float delta_time
         bool open = !locked && somebody_near;
         if(locked && use_pressed && player && is_near(doorway, player_box, door->open_distance)) {
             if(player->has_key(door->required_key)) open = true;
-            else if(door->state == DoorComponent::DoorState::CLOSED) {
-                printf("You need the %s keycard\n", door->required_key.c_str());
-                fflush(stdout);
-            }
+            else if(door->state == DoorComponent::DoorState::CLOSED)
+                player->show_message("You need the " + door->required_key + " keycard");
         }
         // Not while closed: leaning on a locked door must not open it
         if(somebody_inside && door->state != DoorComponent::DoorState::CLOSED) open = true;

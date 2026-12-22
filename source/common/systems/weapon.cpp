@@ -1,6 +1,5 @@
 #include "weapon.hpp"
 
-#include <stdio.h>
 #include <algorithm>
 #include <cmath>
 
@@ -33,8 +32,7 @@ void WeaponSystem::update(World* world, const Mouse& mouse, float delta_time) {
                 weapon->flash_left = weapon->flash_time;
                 weapon->recoil = 1.0f;
             } else if(mouse.just_pressed(GLFW_MOUSE_BUTTON_LEFT)) {
-                printf("Out of %s\n", weapon->ammo_type.c_str());
-                fflush(stdout);
+                player->show_message("Out of " + weapon->ammo_type);
             }
         }
         animate(world, weapon, delta_time);

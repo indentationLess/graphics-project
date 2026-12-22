@@ -17,6 +17,9 @@ void Canvas::create() {
     }
     square.create(vertices, {0, 1, 2, 2, 3, 0});
 
+    const unsigned char pixel[4] = {255, 255, 255, 255};
+    white.create(1, 1, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+
     // Sharp pixels, and no wrapping, or the opposite edge would bleed in
     sampler.create();
     sampler.set(GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -27,6 +30,7 @@ void Canvas::create() {
 
 void Canvas::destroy() {
     square.destroy();
+    white.destroy();
     sampler.destroy();
     shader = nullptr;
 }

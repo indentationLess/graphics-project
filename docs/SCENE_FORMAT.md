@@ -27,6 +27,7 @@ The file is JSON. `//` and `/* */` comments are allowed. If the file has a synta
     "level":    { ... },  // a map drawn as text, turned into walls, floors and prefabs
     "metersPerDoomUnit": 0.03125, // the size of one texture pixel in the level (default 1/32)
     "renderer": { ... },  // how the forward renderer draws: clear color, sky, post-processing
+    "hud":      [ ... ],  // what is drawn over the picture
     "world":    [ ... ]   // the entities (a full scene graph)
   }
 }
@@ -187,7 +188,7 @@ Every part is optional.
   "clearColor": [0.1, 0.1, 0.15, 1.0],
   "ambient": { "sky": [0.10, 0.11, 0.16], "ground": [0.04, 0.03, 0.03] },
   "sky": { "mesh": "sphere", "material": "sky" },
-  "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.7, "radius": 0.3 } }
+  "postprocess": [ { "shader": "vignette", "uniforms": { "strength": 0.7, "radius": 0.3 } } ]
 }
 ```
 
@@ -196,11 +197,37 @@ Every part is optional.
 - **`sky`**: a mesh and a material, drawn around the camera after the opaque objects. The material should use the `sky` shader, depth function `GL_LEQUAL` and `culledFace: "GL_FRONT"` (the camera is inside the sphere). `mapping` says how its texture is wrapped:
   - `"equirectangular"` (default): the image covers every direction (u around the horizon, v from straight down to straight up).
   - `"cylindrical"`: the image is a strip around the horizon, like Doom's skies, fading into a flat color above and below. `repeats` (4) is how many times it goes around, `horizon` (0.22) is how high up in the image the horizon is (0 = bottom, 1 = top).
-- **`postprocess`**: a shader whose vertex shader is `shaders/postprocess/fullscreen.vert`. The scene is drawn into an offscreen image, and this shader copies it to the window, reading it as `uniform sampler2D tex`. `uniforms` sets float uniforms of that shader. Available effects:
+- **`postprocess`**: a list of passes, applied in order (a single pass may be written without the list). Each one is a shader whose vertex shader is `shaders/postprocess/fullscreen.vert`. The scene is drawn into an offscreen image; every pass reads the picture so far as `uniform sampler2D tex`, and the last one draws into the window. `uniforms` sets float uniforms of that shader: a number, or the name of a game value to follow (see `scene.hud`). Available effects:
   - `postprocess/vignette.frag` (`strength`, `radius`)
   - `postprocess/chromatic-aberration.frag` (`strength`)
+  - `postprocess/retro.frag` (`rows`: how many pixels high the picture looks, `levels`: shades per color channel)
+  - `postprocess/damage-flash.frag` (`strength`, made to follow `"player.damage_flash"`)
 
   Leave `postprocess` out to draw straight to the window.
+
+## `scene.hud`
+
+A list of elements drawn over the picture, after the post-processing. Needs the `ui` shader (`shaders/ui.vert` + `shaders/textured.frag`).
+
+```json
+"hud": [
+  { "size": [7, 1], "anchor": [0.5, 0.5], "showIf": "player.alive" },
+  { "text": "{player.health}%", "font": "digits", "color": [1, 0.2, 0.1, 1], "anchor": [0, 1], "position": [8, -6] },
+  { "texture": "stkeys2", "scale": 2, "anchor": [1, 1], "position": [-56, -9], "showIf": "player.key.red" }
+]
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `text` / `texture` / `size` | | what it is: a line of text, a picture, or a plain rectangle of this size |
+| `font` | `"small"` | for texts |
+| `scale` | 1 | for texts and pictures |
+| `color` | `[1, 1, 1, 1]` | multiplied with the picture |
+| `anchor` | `[0, 0]` | the point of the screen it hangs on: `[0, 0]` = top-left, `[1, 1]` = bottom-right. The same point of the element is placed there |
+| `position` | `[0, 0]` | moves it from there. The screen is 180 units high, Y points down |
+| `showIf` | always | only shown while this game value isn't 0 |
+
+**Game values** can be used in texts as `{name}` (rounded up), in `showIf`, and as post-processing uniforms: `player.health`, `player.armor`, `player.alive` (1 or 0), `player.damage_flash` (1 right after a hit, fading to 0), `player.ammo.<type>` and `player.key.<name>` (1 if held). `{message}` is the current message, such as "Picked up 8 shells".
 
 ## `scene.world`
 

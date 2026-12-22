@@ -11,6 +11,8 @@
 #include "../components/light.hpp"
 #include "../components/sprite-renderer.hpp"
 #include "../ecs/world.hpp"
+#include "../game-values.hpp"
+#include "postprocess.hpp"
 #include "../material/material.hpp"
 #include "../mesh/mesh.hpp"
 #include "../texture/sampler.hpp"
@@ -35,15 +37,15 @@ struct RenderCommand {
 //   3. transparent objects, sorted from far to near so the blending mixes in the right order.
 // Lit materials also get the scene's lights (every LightComponent in the world, at most
 // MAX_LIGHTS), the camera position and the two hemisphere ambient colors.
-// If a post-processing effect is configured, all of that is drawn into an offscreen framebuffer
-// first, and then a full-screen triangle copies it to the window through the post-process shader.
+// If there are post-processing effects, all of that is drawn into an offscreen framebuffer first,
+// and the PostprocessChain brings it to the window.
 //
 // Configured from the scene file's "renderer" object (every part is optional):
 // { "clearColor": [0, 0, 0, 1],
 //   "ambient": { "sky": [0.2, 0.2, 0.25], "ground": [0.05, 0.05, 0.05] },
 //   "sky": { "mesh": "sphere", "material": "sky",
 //            "mapping": "cylindrical", "repeats": 4, "horizon": 0.22 },
-//   "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.6, "radius": 0.3 } } }
+//   "postprocess": [ { "shader": "vignette", "uniforms": { "strength": 0.6, "radius": 0.3 } } ] }
 struct ForwardRenderer {
     glm::vec4 clear_color = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
 
@@ -73,15 +75,9 @@ struct ForwardRenderer {
     // The square every sprite is drawn with, from (0, 0) to (1, 1). Created with the first sprite.
     Mesh sprite_square;
 
-    // Post-processing
-    bool postprocess_enabled = false;
-    GLuint postprocess_framebuffer = 0;      // the offscreen "screen" the scene is drawn into
-    Texture2D color_target, depth_target;    // its color and depth images
-    glm::ivec2 target_size = glm::ivec2(0);  // their size (recreated when the window size changes)
-    Sampler postprocess_sampler;             // how the post shader reads color_target
-    TexturedMaterial postprocess_material;   // post shader + color_target + sampler
-    std::unordered_map<std::string, float> postprocess_uniforms; // extra settings from the file
-    GLuint fullscreen_vertex_array = 0;      // an empty VAO: the full-screen triangle needs no buffers
+    // Post-processing, and the game values its effects can follow (set them before render)
+    PostprocessChain postprocess;
+    GameValues game_values;
 
     // Reads the "renderer" settings. Call once, after the assets are loaded.
     void initialize(const nlohmann::json& config);
@@ -105,8 +101,4 @@ private:
     // Sends the lights, the ambient colors and the camera position to a lit material's shader,
     // if that shader didn't get them yet this frame. The shader must already be in use.
     void send_lights(const LitMaterial* material, glm::vec3 camera_position);
-
-    // (Re)creates the offscreen framebuffer and its two images at the given size
-    void create_render_targets(glm::ivec2 size);
-    void destroy_render_targets();
 };

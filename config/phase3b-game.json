@@ -78,7 +78,15 @@
         "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
         "lit": { "vs": "shaders/lit.vert", "fs": "shaders/lit.frag" },
         "sprite": { "vs": "shaders/sprite.vert", "fs": "shaders/lit.frag" },
-        "sky": { "vs": "shaders/sky.vert", "fs": "shaders/sky.frag" }
+        "sky": { "vs": "shaders/sky.vert", "fs": "shaders/sky.frag" },
+        "ui": { "vs": "shaders/ui.vert", "fs": "shaders/textured.frag" },
+        "retro": { "vs": "shaders/postprocess/fullscreen.vert", "fs": "shaders/postprocess/retro.frag" },
+        "damage_flash": { "vs": "shaders/postprocess/fullscreen.vert", "fs": "shaders/postprocess/damage-flash.frag" }
+      },
+      "textures": { "stkeys2": "freedoom/graphics/stkeys2.png" },
+      "fonts": {
+        "small": "freedoom/graphics/stcfn.json",
+        "digits": "freedoom/graphics/sttnum.json"
       },
       "samplers": {
         "sky": {
@@ -129,8 +137,29 @@
         "mapping": "cylindrical",
         "repeats": 4,
         "horizon": 0.22
-      }
+      },
+      // Effects on the finished picture, from first to last. Reorder or remove them freely
+      "postprocess": [
+        { "shader": "retro", "uniforms": { "rows": 360, "levels": 24 } },
+        { "shader": "damage_flash", "uniforms": { "strength": "player.damage_flash" } }
+      ]
     },
+    // Drawn over the picture. The screen is 180 units high; anchor [0, 0] is its top-left corner and
+    // [1, 1] its bottom-right one
+    "hud": [
+      // Crosshair
+      { "size": [1, 7], "color": [1, 1, 1, 0.7], "anchor": [0.5, 0.5], "showIf": "player.alive" },
+      { "size": [7, 1], "color": [1, 1, 1, 0.7], "anchor": [0.5, 0.5], "showIf": "player.alive" },
+      // Health and armor on the left, shells and the keycard on the right
+      { "text": "Health", "color": [0.8, 0.8, 0.8, 1], "anchor": [0, 1], "position": [8, -25] },
+      { "text": "{player.health}%", "font": "digits", "color": [1, 0.25, 0.15, 1], "anchor": [0, 1], "position": [8, -6] },
+      { "text": "Armor", "color": [0.8, 0.8, 0.8, 1], "anchor": [0, 1], "position": [72, -25], "showIf": "player.armor" },
+      { "text": "{player.armor}%", "font": "digits", "color": [0.35, 0.9, 0.35, 1], "anchor": [0, 1], "position": [72, -6], "showIf": "player.armor" },
+      { "text": "Shells", "color": [0.8, 0.8, 0.8, 1], "anchor": [1, 1], "position": [-8, -25] },
+      { "text": "{player.ammo.shells}", "font": "digits", "color": [1, 0.8, 0.3, 1], "anchor": [1, 1], "position": [-8, -6] },
+      { "texture": "stkeys2", "scale": 2, "anchor": [1, 1], "position": [-56, -9], "showIf": "player.key.red" },
+      { "text": "{message}", "color": [1, 0.8, 0.3, 1], "anchor": [0.5, 0], "position": [0, 10] }
+    ],
     // One texture pixel is one Doom unit: 1/32 m, so a 128x128 texture covers 4x4 m
     "metersPerDoomUnit": 0.03125,
     // The map seen from above. The top-left corner is the world's origin, columns go toward +X and

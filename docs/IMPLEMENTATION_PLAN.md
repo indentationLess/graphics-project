@@ -390,7 +390,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 11: HUD and post-processing chain**
 
-- **HUDRenderer:** after the 3D pass, an orthographic pass of textured quads: health/armor/ammo with the Freedoom digit graphics, the keycard icon, the crosshair, a one-line message area.
+- **HUDRenderer:** after the 3D pass and the post-processing, an orthographic pass of textured quads, listed in the scene's `"hud"`: health/armor/ammo with the Freedoom digit graphics, the keycard icon, the crosshair, a one-line message area.
 - **Post-processing chain:** `"postprocess"` becomes a list of passes drawn through two ping-pong framebuffers (the current single pass is the one-element case).
   - **pixelation + palette quantization** (the retro look),
   - **damage flash:** a red vignette whose `strength` uniform is set each frame from recent damage. Post uniforms can be bound to game values (e.g. `"strength": "player.damage_flash"`), not only constants.

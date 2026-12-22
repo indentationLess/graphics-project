@@ -36,6 +36,11 @@ struct Canvas {
     void draw_image(const Texture2D* texture, glm::vec2 position, glm::vec2 image_size,
                     glm::vec4 tint = glm::vec4(1.0f), glm::vec4 uv = glm::vec4(0.0f, 0.0f, 1.0f, 1.0f)) const;
 
+    // A plain rectangle
+    void draw_rectangle(glm::vec2 position, glm::vec2 rectangle_size, glm::vec4 color) const {
+        draw_image(&white, position, rectangle_size, color);
+    }
+
     // One line of text with a dark shadow, so it can be read on any background.
     // position.x is its left edge, middle or right edge, depending on `align`; position.y its top.
     void draw_text(const Font* font, const std::string& text, glm::vec2 position, float scale = 1.0f,
@@ -43,6 +48,7 @@ struct Canvas {
 
 private:
     Mesh square; // from (0, 0) to (1, 1), stretched over every picture and letter
+    Texture2D white; // one white pixel, for plain rectangles
     Sampler sampler;
     const Shader* shader = nullptr;
 };

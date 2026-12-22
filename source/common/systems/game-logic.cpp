@@ -1,17 +1,24 @@
 #include "game-logic.hpp"
 
-#include <stdio.h>
+#include <cmath>
+#include <string>
 
 #include "../components/exit.hpp"
 #include "../components/health.hpp"
 #include "../components/player.hpp"
 
 GameResult GameLogicSystem::update(World* world, const std::vector<TriggerEvent>& trigger_events, float delta_time) {
-    // Lost: a moment after dying, so the player sees what happened. The dead collect nothing.
+    // The player's own state, and losing: a moment after dying, so the player sees what happened.
+    // The dead collect nothing.
     for(Entity* entity : world->entities) {
         PlayerComponent* player = entity->get_component<PlayerComponent>();
         HealthComponent* health = entity->get_component<HealthComponent>();
-        if(!player || !health || !health->is_dead()) continue;
+        if(!player) continue;
+        // The red flash and the message fade away. Staying red after dying is on purpose.
+        bool dead = health && health->is_dead();
+        if(!dead) player->damage_flash *= std::exp(-3.0f * delta_time); // the same at any frame rate
+        player->message_time -= delta_time;
+        if(!dead) continue;
         player->time_dead += delta_time;
         return player->time_dead >= player->death_delay ? GameResult::LOST : GameResult::PLAYING;
     }
@@ -29,15 +36,12 @@ bool GameLogicSystem::try_exit(World* world, const std::vector<TriggerEvent>& tr
     for(Entity* entity : world->entities) {
         ExitComponent* exit = entity->get_component<ExitComponent>();
         if(!exit) continue;
-        const PlayerComponent* player = nullptr; // the one touching this exit
+        PlayerComponent* player = nullptr; // the one touching this exit
         for(const TriggerEvent& event : trigger_events)
             if(event.trigger == entity && !player) player = event.other->get_component<PlayerComponent>();
 
         if(player && (exit->required_key.empty() || player->has_key(exit->required_key))) return true;
-        if(player && !exit->was_touched) {
-            printf("You need the %s keycard to leave\n", exit->required_key.c_str());
-            fflush(stdout);
-        }
+        if(player && !exit->was_touched) player->show_message("You need the " + exit->required_key + " keycard to leave");
         exit->was_touched = player != nullptr;
     }
     return false;
@@ -50,23 +54,22 @@ bool GameLogicSystem::collect(const PickupComponent* pickup, Entity* player_enti
         case PickupComponent::Kind::HEALTH:
             if(!health || health->health >= health->max_health) return false;
             health->health = std::min(health->health + pickup->amount, health->max_health);
-            printf("Picked up %d health\n", pickup->amount);
+            player->show_message("Picked up " + std::to_string(pickup->amount) + " health");
             break;
         case PickupComponent::Kind::ARMOR:
             if(!health || health->armor >= health->max_armor) return false;
             health->armor = std::min(health->armor + pickup->amount, health->max_armor);
-            printf("Picked up %d armor\n", pickup->amount);
+            player->show_message("Picked up " + std::to_string(pickup->amount) + " armor");
             break;
         case PickupComponent::Kind::AMMO:
             player->ammo[pickup->name] += pickup->amount;
-            printf("Picked up %d %s\n", pickup->amount, pickup->name.c_str());
+            player->show_message("Picked up " + std::to_string(pickup->amount) + " " + pickup->name);
             break;
         case PickupComponent::Kind::KEY:
             if(player->has_key(pickup->name)) return false;
             player->keys.push_back(pickup->name);
-            printf("Picked up the %s keycard\n", pickup->name.c_str());
+            player->show_message("Picked up the " + pickup->name + " keycard");
             break;
     }
-    fflush(stdout); // these messages move to the screen with the HUD
     return true;
 }

@@ -1,6 +1,5 @@
 #include "combat.hpp"
 
-#include <stdio.h>
 #include <cmath>
 
 #include <glm/gtc/constants.hpp>
@@ -15,11 +14,9 @@ void damage_entity(World* world, Entity* entity, float damage) {
     health->take_damage(damage);
     if(health->is_dead() && health->remove_on_death) world->mark_for_removal(entity);
 
-    if(entity->get_component<PlayerComponent>()) {
-        if(health->is_dead()) printf("You died\n");
-        else printf("You were hit: health %.0f, armor %.0f\n", health->health, health->armor);
-        fflush(stdout); // these messages move to the screen with the HUD
-    }
+    // The screen flashes red: a small hit a little, 40 damage or more fully
+    if(PlayerComponent* player = entity->get_component<PlayerComponent>())
+        player->damage_flash = glm::clamp(player->damage_flash + 0.25f + damage / 40.0f, 0.0f, 1.0f);
 }
 
 void shoot_bullet(World* world, std::mt19937& random, glm::vec3 origin, const glm::mat3& axes,
