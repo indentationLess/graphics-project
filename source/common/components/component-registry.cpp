@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 #include "camera.hpp"
+#include "collider.hpp"
 #include "free-camera-controller.hpp"
 #include "light.hpp"
 #include "mesh-renderer.hpp"
@@ -19,6 +20,7 @@ Component* create_component(const std::string& type) {
         {"Movement", []() -> Component* { return new MovementComponent(); }},
         {"Light", []() -> Component* { return new LightComponent(); }},
         {"Player", []() -> Component* { return new PlayerComponent(); }},
+        {"Collider", []() -> Component* { return new ColliderComponent(); }},
     };
     auto found = factories.find(type);
     if(found == factories.end()) {

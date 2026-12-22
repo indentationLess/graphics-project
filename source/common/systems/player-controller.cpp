@@ -30,7 +30,6 @@ void PlayerControllerSystem::update(World* world, float delta_time) {
 
     look(body, camera, player);
     update_velocity(body, player, delta_time);
-    move(body, player, delta_time);
 }
 
 void PlayerControllerSystem::look(Entity* body, Entity* camera, const PlayerComponent* player) {
@@ -81,16 +80,5 @@ void PlayerControllerSystem::update_velocity(Entity* body, PlayerComponent* play
     if(player->on_ground && keyboard.is_pressed(GLFW_KEY_SPACE)) {
         player->velocity.y = player->jump_speed;
         player->on_ground = false;
-    }
-}
-
-void PlayerControllerSystem::move(Entity* body, PlayerComponent* player, float delta_time) {
-    body->position += player->velocity * delta_time;
-
-    // On the floor, unless on the way up (the first moment of a jump)
-    player->on_ground = body->position.y <= 0.0f && player->velocity.y <= 0.0f;
-    if(player->on_ground) {
-        body->position.y = 0.0f;
-        player->velocity.y = 0.0f;
     }
 }

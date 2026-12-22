@@ -31,25 +31,51 @@ void PlayState::on_initialize() {
     renderer.initialize(scene["renderer"]);
     player_controller.setup(application);
     camera_controller.setup(application->window);
+    collision_system.build_grid(&world);
 }
 
 void PlayState::on_draw(float delta_time) {
-    // Systems: move the player or the free camera, then everything with a Movement component
+    // Systems: the controllers (the player's only chooses a velocity), then everything with a
+    // Movement component, then collision, which moves the player and stops it at walls
     player_controller.update(&world, delta_time);
     camera_controller.update(&world, delta_time);
     movement_system.update(&world, delta_time);
+    collision_system.update(&world, delta_time);
+    if(application->keyboard.just_pressed(GLFW_KEY_P)) print_debug_info();
 
     glm::ivec2 size = application->get_framebuffer_size();
     if(size.x > 0 && size.y > 0) // 0 while minimized: nothing to draw into
         renderer.render(&world, size);
 
-    world.delete_marked_entities();
+    if(!world.marked_for_removal.empty()) {
+        world.delete_marked_entities();
+        collision_system.build_grid(&world); // a deleted crate must not leave an invisible wall
+    }
+}
+
+void PlayState::print_debug_info() {
+    Entity* camera = find_camera_entity(world);
+    if(!camera) return;
+    // The center of the screen is straight ahead of the camera: its origin and its -Z axis
+    glm::mat4 M = camera->get_model_matrix();
+    glm::vec3 origin = glm::vec3(M * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+    glm::vec3 direction = glm::vec3(M * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f));
+    RaycastHit hit = raycast(&world, origin, direction, 100.0f, find_player_entity(world));
+    if(hit.entity)
+        printf("Looking at \"%s\", %.2f away, at (%.2f, %.2f, %.2f)\n", hit.entity->name.c_str(),
+               hit.distance, hit.point.x, hit.point.y, hit.point.z);
+    else printf("Looking at nothing\n");
+
+    for(const TriggerEvent& event : collision_system.trigger_events)
+        printf("\"%s\" is inside the trigger \"%s\"\n", event.other->name.c_str(), event.trigger->name.c_str());
+    fflush(stdout); // show it now, even when the output goes to a file
 }
 
 void PlayState::on_destroy() {
     // Give the cursor back, then entities first (their components point to assets), then the assets
     player_controller.exit();
     camera_controller.exit();
+    collision_system.clear();
     renderer.destroy();
     world.clear();
     clear_all_assets();

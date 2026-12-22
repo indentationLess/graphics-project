@@ -7,6 +7,7 @@
 // Makes an entity the player's body, walked around by PlayerControllerSystem.
 // The body's origin is at the player's FEET. It only turns left/right; its child entity with a
 // Camera component is the head, which sits at eye_height and tilts up/down.
+// The entity must be a root (no parent), and needs a Collider or it falls through the floor.
 //
 // Scene file: { "type": "Player", "moveSpeed": 4, "runSpeed": 7, "jumpSpeed": 5, "gravity": 15,
 //               "eyeHeight": 1.6, "mouseSensitivity": 0.002 }

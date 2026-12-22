@@ -26,9 +26,7 @@ struct PlayerControllerSystem {
 private:
     // Mouse: turns the body left/right and tilts the camera up/down
     void look(Entity* body, Entity* camera, const PlayerComponent* player);
-    // Keyboard and gravity: decides the player's velocity, but moves nothing
+    // Keyboard and gravity: decides the player's velocity, but moves nothing:
+    // that is the CollisionSystem's job, which also sets on_ground
     void update_velocity(Entity* body, PlayerComponent* player, float delta_time);
-    // Moves the body by its velocity and stops it at a floor at y = 0.
-    // Temporary: the collision system (Phase 3B, Step 2) takes this over.
-    void move(Entity* body, PlayerComponent* player, float delta_time);
 };

@@ -47,7 +47,7 @@ assets/
 third_party/
   freedoom/                     # git submodule of github.com/freedoom/freedoom, pinned to a release tag
 config/
-  phase2-test.json   level1.json   menu.json
+  phase2-test.json   phase3-lighting.json   phase3b-game.json
 tools/                          # all offline; outputs are committed, so building the game needs no Python
   make_test_tiles.py            # the 5-map tile set for config/phase3-lighting.json
   import_freedoom.py            # Freedoom repo -> RGBA textures, flats, sky, sprite atlases (3C)
@@ -300,7 +300,7 @@ Each legend symbol names an **entity prefab** defined elsewhere in the same JSON
 
 ### 3B steps
 
-Each step ends in something runnable, like Phase 2's steps. The order puts the foundations first (moving, colliding, art, levels), then the features that use them. Each step has its own test config in `config/` until Step 10 merges them into the real levels. Steps 3 and 8 are mostly offline Python and can run in parallel with the C++ steps.
+Each step ends in something runnable, like Phase 2's steps. The order puts the foundations first (moving, colliding, art, levels), then the features that use them. All steps share one config, `config/phase3b-game.json`: each step adds its features to that scene instead of making a new file. Steps 3 and 8 are mostly offline Python and can run in parallel with the C++ steps.
 
 **Step 1: Mouse input and player controller**
 
@@ -309,14 +309,14 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 - The player is a **body entity** (it turns left/right) with the **camera as a child** (it pitches up/down). The gun and the flashlight are later children of the camera, so they follow the view.
 - **PlayerControllerSystem**: mouse look (pitch clamped to ±89°), WASD relative to the body's yaw, Shift runs, Space jumps, gravity. It only writes `velocity`; moving the entity is Step 2's job. Until then it moves directly and clamps to a floor at `y = 0`.
 - The cursor is locked while playing, and the free camera stays available for debugging (a scene uses one controller or the other).
-- _Checkpoint:_ `config/step1-player.json`, which is the lighting test room with a player instead of the free camera: walk, run, jump and look around.
+- _Checkpoint:_ `config/phase3b-game.json`, which starts as the lighting test room with a player instead of the free camera: walk, run, jump and look around.
 
 **Step 2: Collision**
 
 - **ColliderComponent** `{shape: box | sphere, size / radius, offset, is_static, is_trigger}`. JSON: `{"type": "Collider", "shape": "box", "size": [1, 2, 1], "static": true}`. Boxes are axis-aligned (AABBs), taken from the entity's world position and the collider's size, not from its rotation.
 - **CollisionSystem**, run after the controllers:
   1. Static colliders go into a **uniform grid** (rebuilt only when the level loads), so each moving collider tests only nearby cells.
-  2. Movement is resolved **one axis at a time** (X, then Z, then Y): move, and if it overlaps a static box, push back to the box's face and zero that velocity component. This gives sliding along walls for free, and the Y pass sets `on_ground`.
+  2. Movement is resolved **one axis at a time** (X, then Z, then Y): the move is cut short at the first static box in the way, and that velocity component is zeroed. This gives sliding along walls for free, and the Y pass sets `on_ground`. (Limiting the move, rather than moving and pushing back out, means a slow frame can't carry a body through a thin wall.)
   3. **Triggers** don't block: overlaps are collected into a per-frame list of `(trigger, other)` events that `GameLogicSystem` reads (pickups, exit, door switches).
 - `raycast(world, origin, direction, max_distance, ignore)` → nearest hit `{entity, point, distance}` against boxes (slab test) and spheres. It's shared by the weapon (hitscan), the enemy senses and line-of-sight checks.
 - _Checkpoint:_ in a room of crates, the player can't walk through walls, slides along them, can stand on a crate, and a debug key prints what the center of the screen is pointing at.
@@ -327,7 +327,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 - `assets/freedoom-manifest.json`: the first batch is ~10 wall textures, ~5 flats, 1 sky, 1-2 monsters (e.g. `POSS`, `TROO`), the pickups and the HUD digits.
 - `tools/import_freedoom.py` and `tools/make_pbr_maps.py` as described in 3C, writing `assets/freedoom/...` plus a generated materials JSON block.
 - **Sky:** add `"skyMapping": "cylindrical"` to the renderer and the matching branch in `sky.frag` (3C).
-- _Checkpoint:_ the lighting test room retextured with Freedoom walls and floors, all 5 maps visible, under a Freedoom sky.
+- _Checkpoint:_ the room in `config/phase3b-game.json` retextured with Freedoom walls and floors, all 5 maps visible, under a Freedoom sky.
 
 **Step 4: Prefabs and the level builder**
 
@@ -338,7 +338,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
   - spawn markers (`P`, `E`, `K`, `X`, `L`...) instantiate their prefab at the cell center;
   - the UVs of a merged wall are scaled with its size so the texture keeps its pixel density (an `"uvScale"` material uniform or a generated mesh per wall size).
 - `"metersPerDoomUnit"` scales `cellSize`, sprites and extruded meshes (3C).
-- _Checkpoint:_ `config/level1.json` builds a small walkable map from its ASCII grid with ceiling lights, and the player collides with its walls.
+- _Checkpoint:_ the `"level"` block in `config/phase3b-game.json` builds a small walkable map from its ASCII grid with ceiling lights, and the player collides with its walls.
 
 **Step 5: Doors**
 
@@ -381,7 +381,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 **Step 10: Win, lose and states**
 
 - GameLogicSystem: health 0 → `change_state("game-over")`; the exit trigger with the keycard → `change_state("win")`.
-- **MenuState** (start, quit, credits line for Freedoom), **GameOverState** and **WinState** (restart, back to menu). They can be simple scenes of their own (a config each), drawn with the HUD renderer from Step 11 or with plain textured quads until then.
+- **MenuState** (start, quit, credits line for Freedoom), **GameOverState** and **WinState** (restart, back to menu). They can be simple scenes of their own (each a block in `config/phase3b-game.json`), drawn with the HUD renderer from Step 11 or with plain textured quads until then.
 - _Checkpoint:_ the full loop: menu → level 1 → die or win → menu, with no restart of the program.
 
 **Step 11: HUD and post-processing chain**

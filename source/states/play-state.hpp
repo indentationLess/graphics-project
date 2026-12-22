@@ -2,6 +2,7 @@
 
 #include "../common/application.hpp"
 #include "../common/ecs/world.hpp"
+#include "../common/systems/collision.hpp"
 #include "../common/systems/forward-renderer.hpp"
 #include "../common/systems/free-camera-controller.hpp"
 #include "../common/systems/movement.hpp"
@@ -9,7 +10,7 @@
 
 // The state that runs a scene: loads the config's "scene" (assets, world, renderer), then every
 // frame runs the systems in order: player and free camera controllers,
-// movement, renderer. A scene uses one controller or the other: a "Player" entity or a
+// movement, collision, renderer. A scene uses one controller or the other: a "Player" entity or a
 // "Free Camera Controller" on the camera.
 struct PlayState : public State {
     World world;
@@ -17,6 +18,7 @@ struct PlayState : public State {
     PlayerControllerSystem player_controller;
     FreeCameraControllerSystem camera_controller;
     MovementSystem movement_system;
+    CollisionSystem collision_system;
 
     void on_initialize() override;
     void on_draw(float delta_time) override;
@@ -24,4 +26,8 @@ struct PlayState : public State {
     // Rebuilds the scene from the (re-read) config file but keeps the camera (and the player) where it was,
     // so tuning the scene doesn't throw away the view you were looking from
     void on_reload() override;
+
+private:
+    // Debug key P: prints what the center of the screen points at, and the triggers being touched
+    void print_debug_info();
 };
