@@ -42,10 +42,11 @@ void PlayState::on_initialize() {
 
 void PlayState::on_draw(float delta_time) {
     // Systems: the controllers (the player's only chooses a velocity), then everything with a
-    // Movement component, then collision, which moves the player and stops it at walls
+    // Movement component and the doors, then collision, which moves the player and stops it at walls
     player_controller.update(&world, delta_time);
     camera_controller.update(&world, delta_time);
     movement_system.update(&world, delta_time);
+    door_system.update(&world, application->keyboard, delta_time);
     collision_system.update(&world, delta_time);
     if(application->keyboard.just_pressed(GLFW_KEY_P)) print_debug_info();
 

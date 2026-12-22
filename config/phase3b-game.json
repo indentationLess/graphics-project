@@ -78,18 +78,22 @@
         "l": "lamp_post",
         "c": "crate_low",
         "C": "crate_high",
-        "X": "exit"
+        "X": "exit",
+        // Doors are two cells wide: the symbol marks the left or upper cell, and the next one is floor
+        "D": "door",
+        "R": "red_door",
+        "r": "red_door_sideways"
       },
       "grid": [
         "%%%%%%%%%%%===========",
         "%.........%=........X=",
         "%..L...L..%=...L..c..=",
-        "%....................=",
+        "%.........r..........=",
         "%......C.......cC....=",
         "%..L...L..%=.........=",
         "%.........%====..=====",
         "%%%%..%%%%%   #L.#    ",
-        "   #..#       #..#    ",
+        "   #D.#       #R.#    ",
         "BBBB,,BBBBBBBBB,,BBBBB",
         "B,,,,,,,,,,,,,,,,,,,,B",
         "B,,l,,,,,,,,,,,,,,l,,B",
@@ -210,6 +214,45 @@
           { "type": "Mesh Renderer", "material": "crate2" },
           { "type": "Collider", "size": [1.4, 1.4, 1.4] }
         ]
+      },
+      "door": {
+        // Opens by itself. It closes off a corridor that runs up and down the map, and sinks into
+        // the floor: going up, it would stick out above the walls and be seen from the courtyard
+        "name": "door",
+        "position": [1, 2, 0],
+        "scale": [4, 4, 0.3],
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "cube", "material": "bigdoor2" },
+          { "type": "Collider", "size": [4, 4, 0.3], "kinematic": true },
+          { "type": "Door", "openOffset": [0, -4.05, 0], "speed": 8, "openDistance": 2, "closeDelay": 1 }
+        ]
+      },
+      "red_door": {
+        // Needs the red keycard and E. To try it before the keycard exists (Step 7), give the
+        // player "keys": ["red"]
+        "prefab": "door",
+        "name": "red_door",
+        "components": [
+          { "type": "Door", "requiredKey": "red", "speed": 5, "openDistance": 1.5, "closeDelay": 3 }
+        ],
+        "children": [
+          // Glowing red strips along both edges. Relative to the door's scale: 0.25 m wide
+          {
+            "name": "strip", "position": [-0.46875, 0, 0], "scale": [0.0625, 1, 1.3],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "doorred" } ]
+          },
+          {
+            "name": "strip", "position": [0.46875, 0, 0], "scale": [0.0625, 1, 1.3],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "doorred" } ]
+          }
+        ]
+      },
+      "red_door_sideways": {
+        // The same for a passage that runs left and right. Colliders don't rotate, so it needs its own size
+        "prefab": "red_door",
+        "position": [0, 2, 1],
+        "rotation": [0, 90, 0],
+        "components": [ { "type": "Collider", "size": [0.3, 4, 4] } ]
       },
       "exit": {
         // A trigger that fills the cell, and a sign on the wall behind it (toward -Z)

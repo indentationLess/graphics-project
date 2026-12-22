@@ -26,7 +26,7 @@ void CollisionSystem::build_grid(World* world) {
         ColliderComponent* collider = entity->get_component<ColliderComponent>();
         if(entity->get_component<PlayerComponent>() && !collider)
             printf("The player \"%s\" has no Collider, so it will fall through the floor\n", entity->name.c_str());
-        if(!collider || !collider->is_static || collider->is_trigger) continue;
+        if(!collider || !collider->is_static || collider->is_kinematic || collider->is_trigger) continue;
 
         AABB box = collider->get_world_box();
         for(int x = get_cell(box.min.x, CELL_SIZE); x <= get_cell(box.max.x, CELL_SIZE); x++)
@@ -36,6 +36,12 @@ void CollisionSystem::build_grid(World* world) {
 }
 
 void CollisionSystem::update(World* world, float delta_time) {
+    kinematic_boxes.clear();
+    for(Entity* entity : world->entities) {
+        ColliderComponent* collider = entity->get_component<ColliderComponent>();
+        if(collider && collider->is_kinematic && !collider->is_trigger) kinematic_boxes.push_back(collider->get_world_box());
+    }
+
     // delta_time is 0 right after loading: nothing moves, and on_ground must not change
     if(delta_time > 0.0f) {
         for(Entity* entity : world->entities) {
@@ -72,35 +78,38 @@ bool CollisionSystem::move_body(Entity* body, const ColliderComponent* collider,
     return on_ground;
 }
 
+// Shortens `allowed`, the distance the box moves along the axis, if the wall is in the way
+static void stop_at_wall(const AABB& box, const AABB& wall, int axis, float& allowed) {
+    // Not in line with the wall on the other two axes: we pass beside it
+    for(int side : {(axis + 1) % 3, (axis + 2) % 3})
+        if(box.max[side] <= wall.min[side] + TOLERANCE || box.min[side] >= wall.max[side] - TOLERANCE) return;
+
+    // The gap between our front face and the wall's near face. A negative gap means the
+    // wall is behind us, or we are already inside it (then it lets us walk out).
+    if(allowed > 0.0f) {
+        float gap = wall.min[axis] - box.max[axis];
+        if(gap >= -TOLERANCE) allowed = std::min(allowed, std::max(gap, 0.0f));
+    } else {
+        float gap = box.min[axis] - wall.max[axis];
+        if(gap >= -TOLERANCE) allowed = std::max(allowed, -std::max(gap, 0.0f));
+    }
+}
+
 float CollisionSystem::limit_distance(const AABB& box, int axis, float distance) const {
     // The space the box passes through: the box, stretched by the movement
     AABB swept = box;
     if(distance > 0.0f) swept.max[axis] += distance;
     else swept.min[axis] += distance;
 
-    int side_1 = (axis + 1) % 3, side_2 = (axis + 2) % 3; // the two axes we are not moving along
     float allowed = distance;
     for(int x = get_cell(swept.min.x, CELL_SIZE); x <= get_cell(swept.max.x, CELL_SIZE); x++) {
         for(int z = get_cell(swept.min.z, CELL_SIZE); z <= get_cell(swept.max.z, CELL_SIZE); z++) {
             auto cell = grid.find(get_cell_key(x, z));
             if(cell == grid.end()) continue;
-            for(const AABB& wall : cell->second) {
-                // Not in line with the wall on the other two axes: we pass beside it
-                if(box.max[side_1] <= wall.min[side_1] + TOLERANCE || box.min[side_1] >= wall.max[side_1] - TOLERANCE) continue;
-                if(box.max[side_2] <= wall.min[side_2] + TOLERANCE || box.min[side_2] >= wall.max[side_2] - TOLERANCE) continue;
-
-                // The gap between our front face and the wall's near face. A negative gap means the
-                // wall is behind us, or we are already inside it (then it lets us walk out).
-                if(distance > 0.0f) {
-                    float gap = wall.min[axis] - box.max[axis];
-                    if(gap >= -TOLERANCE) allowed = std::min(allowed, std::max(gap, 0.0f));
-                } else {
-                    float gap = box.min[axis] - wall.max[axis];
-                    if(gap >= -TOLERANCE) allowed = std::max(allowed, -std::max(gap, 0.0f));
-                }
-            }
+            for(const AABB& wall : cell->second) stop_at_wall(box, wall, axis, allowed);
         }
     }
+    for(const AABB& wall : kinematic_boxes) stop_at_wall(box, wall, axis, allowed);
     return allowed;
 }
 
@@ -113,13 +122,8 @@ static bool overlaps(const ColliderComponent* first, const ColliderComponent* se
     if(first_is_sphere && second_is_sphere)
         return glm::distance(first->get_center(), second->get_center()) < first->radius + second->radius;
 
-    // Two boxes: they overlap on all three axes
-    if(!first_is_sphere && !second_is_sphere) {
-        AABB a = first->get_world_box(), b = second->get_world_box();
-        return a.min.x < b.max.x && a.max.x > b.min.x &&
-               a.min.y < b.max.y && a.max.y > b.min.y &&
-               a.min.z < b.max.z && a.max.z > b.min.z;
-    }
+    if(!first_is_sphere && !second_is_sphere)
+        return boxes_overlap(first->get_world_box(), second->get_world_box());
 
     // A sphere and a box: the box's nearest point to the center is within the radius
     const ColliderComponent* sphere = first_is_sphere ? first : second;
@@ -136,7 +140,7 @@ void CollisionSystem::find_trigger_events(World* world) {
         ColliderComponent* collider = entity->get_component<ColliderComponent>();
         if(!collider) continue;
         if(collider->is_trigger) triggers.push_back(collider);
-        else if(!collider->is_static) bodies.push_back(collider);
+        else if(collider->is_body()) bodies.push_back(collider);
     }
     for(ColliderComponent* trigger : triggers)
         for(ColliderComponent* body : bodies)

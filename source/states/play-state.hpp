@@ -3,6 +3,7 @@
 #include "../common/application.hpp"
 #include "../common/ecs/world.hpp"
 #include "../common/systems/collision.hpp"
+#include "../common/systems/door.hpp"
 #include "../common/systems/forward-renderer.hpp"
 #include "../common/systems/free-camera-controller.hpp"
 #include "../common/systems/movement.hpp"
@@ -10,7 +11,7 @@
 
 // The state that runs a scene: loads the config's "scene" (assets, prefabs, world, level, renderer), then every
 // frame runs the systems in order: player and free camera controllers,
-// movement, collision, renderer. A scene uses one controller or the other: a "Player" entity or a
+// movement, doors, collision, renderer. A scene uses one controller or the other: a "Player" entity or a
 // "Free Camera Controller" on the camera.
 struct PlayState : public State {
     World world;
@@ -18,6 +19,7 @@ struct PlayState : public State {
     PlayerControllerSystem player_controller;
     FreeCameraControllerSystem camera_controller;
     MovementSystem movement_system;
+    DoorSystem door_system;
     CollisionSystem collision_system;
 
     void on_initialize() override;

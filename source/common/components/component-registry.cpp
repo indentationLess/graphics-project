@@ -5,6 +5,7 @@
 
 #include "camera.hpp"
 #include "collider.hpp"
+#include "door.hpp"
 #include "free-camera-controller.hpp"
 #include "light.hpp"
 #include "mesh-renderer.hpp"
@@ -21,6 +22,7 @@ Component* create_component(const std::string& type) {
         {"Light", []() -> Component* { return new LightComponent(); }},
         {"Player", []() -> Component* { return new PlayerComponent(); }},
         {"Collider", []() -> Component* { return new ColliderComponent(); }},
+        {"Door", []() -> Component* { return new DoorComponent(); }},
     };
     auto found = factories.find(type);
     if(found == factories.end()) {

@@ -15,13 +15,21 @@ struct AABB {
     glm::vec3 min = glm::vec3(0.0f), max = glm::vec3(0.0f);
 };
 
+// Two boxes overlap when they overlap on all three axes
+inline bool boxes_overlap(const AABB& a, const AABB& b) {
+    return a.min.x < b.max.x && a.max.x > b.min.x &&
+           a.min.y < b.max.y && a.max.y > b.min.y &&
+           a.min.z < b.max.z && a.max.z > b.min.z;
+}
+
 // Gives an entity a simple solid shape for the CollisionSystem and raycast().
 // The shape sits at the entity's world position plus an offset. Its size is in WORLD units:
 // the entity's rotation and scale do NOT change it (a box stays axis-aligned).
 //
-//   static:   never moves, and blocks the things that do (walls, floors, crates)
-//   trigger:  blocks nothing, but reports who is inside it (pickups, the exit)
-//   neither:  a moving body, such as the player
+//   static:     never moves, and blocks the bodies (walls, floors, crates)
+//   kinematic:  blocks the bodies too, but may be moved by a system (doors)
+//   trigger:    blocks nothing, but reports the bodies inside it (pickups, the exit)
+//   none:       a body: it moves and gets blocked, such as the player
 //
 // Scene file:
 //   { "type": "Collider", "shape": "box", "size": [1, 2, 1], "static": true }
@@ -34,7 +42,10 @@ struct ColliderComponent : public Component {
     float radius = 0.5f;                // sphere only
     glm::vec3 offset = glm::vec3(0.0f); // from the entity's origin to the shape's center, in world axes
     bool is_static = false;
+    bool is_kinematic = false;
     bool is_trigger = false;
+
+    bool is_body() const { return !is_static && !is_kinematic && !is_trigger; }
 
     // The shape's center in world space
     glm::vec3 get_center() const {
@@ -59,6 +70,7 @@ struct ColliderComponent : public Component {
         radius = data.value("radius", radius);
         offset = read_vec3(data, "offset", offset);
         is_static = data.value("static", is_static);
+        is_kinematic = data.value("kinematic", is_kinematic);
         is_trigger = data.value("trigger", is_trigger);
     }
 };

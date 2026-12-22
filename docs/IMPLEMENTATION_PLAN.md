@@ -345,7 +345,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 5: Doors**
 
-- **DoorComponent** `{required_key, open_offset, speed, state}` + **DoorSystem**: a door is a static box collider that slides (up, like Doom) when the player presses Use nearby, or by itself if `required_key` is empty. Its collider moves with it.
+- **DoorComponent** `{required_key, open_offset, speed, state}` + **DoorSystem**: a door is a `kinematic` box collider (blocks like a static one, but may move) that slides (up like Doom by default; `openOffset` in the scene decides, and level 1's doors sink into the floor so they don't show above the courtyard walls) when the player presses Use nearby, or by itself if `required_key` is empty. Its collider moves with it.
 - Locked doors print/flash "need the red keycard" (a HUD message comes in Step 11).
 - _Checkpoint:_ in level 1 a door opens and closes, and blocks the player while closed.
 
