@@ -9,6 +9,7 @@
 #include "material/material.hpp"
 #include "mesh/mesh.hpp"
 #include "shader/shader.hpp"
+#include "sprite/sprite-atlas.hpp"
 #include "texture/sampler.hpp"
 #include "texture/texture2d.hpp"
 
@@ -19,6 +20,7 @@ inline void destroy_asset(Mesh* mesh) { mesh->destroy(); delete mesh; }
 inline void destroy_asset(Texture2D* texture) { texture->destroy(); delete texture; }
 inline void destroy_asset(Sampler* sampler) { sampler->destroy(); delete sampler; }
 inline void destroy_asset(Material* material) { delete material; }
+inline void destroy_asset(SpriteAtlas* atlas) { delete atlas; }
 
 // Keeps every loaded asset of one type in a map from its name in the scene file to the asset.
 // There is exactly one loader per type (all members are static), so any code can find a shared
@@ -68,7 +70,8 @@ template<>
 void AssetLoader<Material>::deserialize(const nlohmann::json& data);
 
 // Loads a scene file's whole "assets" block:
-// { "shaders": {...}, "textures": {...}, "samplers": {...}, "meshes": {...}, "materials": {...} }
+// { "shaders": {...}, "textures": {...}, "samplers": {...}, "meshes": {...},
+//   "sprites": {...}, "materials": {...} }
 // Materials are loaded last because they find their shader/texture/sampler by name.
 // "include": ["freedoom/materials.json"] first reads more assets blocks from files in the assets
 // folder. What the scene file itself says wins over them, down to single settings of a material.

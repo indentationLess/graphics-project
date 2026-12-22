@@ -13,6 +13,7 @@
 #include "movement.hpp"
 #include "pickup.hpp"
 #include "player.hpp"
+#include "sprite-renderer.hpp"
 #include "weapon.hpp"
 
 Component* create_component(const std::string& type) {
@@ -29,6 +30,7 @@ Component* create_component(const std::string& type) {
         {"Health", []() -> Component* { return new HealthComponent(); }},
         {"Weapon", []() -> Component* { return new WeaponComponent(); }},
         {"Pickup", []() -> Component* { return new PickupComponent(); }},
+        {"Sprite Renderer", []() -> Component* { return new SpriteRendererComponent(); }},
     };
     auto found = factories.find(type);
     if(found == factories.end()) {

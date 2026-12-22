@@ -23,6 +23,7 @@ add_executable(game
    source/common/material/pipeline-state.cpp
    source/common/material/material.cpp
    source/common/asset-loader.cpp
+   source/common/sprite/sprite-atlas.cpp
    source/common/level-builder.cpp
    source/common/ecs/entity.cpp
    source/common/ecs/world.cpp

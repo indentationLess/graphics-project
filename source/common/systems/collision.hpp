@@ -16,7 +16,7 @@ struct TriggerEvent {
 };
 
 // Moves the bodies that have a velocity (for now: the player) and stops them at static
-// and kinematic colliders. Runs after the controllers, which only choose the velocity, and after
+// and kinematic colliders and at each other. Runs after the controllers, which only choose the velocity, and after
 // the systems that move kinematic colliders (doors).
 struct CollisionSystem {
     // Who is inside which trigger, found again every frame. Game logic reads this after update().
@@ -32,7 +32,7 @@ struct CollisionSystem {
     // Forgets everything (call when leaving the scene)
     void clear() {
         grid.clear();
-        kinematic_boxes.clear();
+        moving_boxes.clear();
         trigger_events.clear();
     }
 
@@ -42,15 +42,17 @@ private:
     // A box that covers several cells is stored in each of them.
     static constexpr float CELL_SIZE = 2.0f;
     std::unordered_map<uint64_t, std::vector<AABB>> grid;
-    // The kinematic boxes move, so they are not in the grid: they are read again every frame.
-    // There are only a few (doors), so every body simply tests all of them.
-    std::vector<AABB> kinematic_boxes;
+    // Everything else that blocks the body being moved now: kinematic colliders (doors) and the other
+    // bodies (enemies). They move, so they are not in the grid but read again for every body.
+    // There are only a few, so the body simply tests all of them.
+    std::vector<AABB> moving_boxes;
+    void find_moving_boxes(World* world, const Entity* body);
 
     // Moves the body by velocity * delta_time, one axis at a time, zeroing the velocity on every
     // axis that was blocked. Returns true if it landed on something.
     bool move_body(Entity* body, const ColliderComponent* collider, glm::vec3& velocity, float delta_time);
     // How much of `distance` (signed) the box can move along one axis (0 = X, 1 = Y, 2 = Z)
-    // before it touches a static or kinematic box
+    // before it touches a static or moving box
     float limit_distance(const AABB& box, int axis, float distance) const;
     void find_trigger_events(World* world);
 };

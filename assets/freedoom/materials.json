@@ -145,6 +145,11 @@
     "sky1": "freedoom/textures/sky1.png",
     "sky2": "freedoom/textures/sky2.png"
   },
+  "sprites": {
+    "poss": "freedoom/sprites/poss.json",
+    "troo": "freedoom/sprites/troo.json",
+    "clip": "freedoom/sprites/clip.json"
+  },
   "materials": {
     "startan3": {
       "type": "lit",
@@ -510,7 +515,7 @@
     },
     "poss": {
       "type": "lit",
-      "shader": "lit",
+      "shader": "sprite",
       "sampler": "pixel",
       "albedo": "poss_albedo",
       "specular": "poss_specular",
@@ -528,7 +533,7 @@
     },
     "troo": {
       "type": "lit",
-      "shader": "lit",
+      "shader": "sprite",
       "sampler": "pixel",
       "albedo": "troo_albedo",
       "specular": "troo_specular",
@@ -583,7 +588,7 @@
     },
     "clip": {
       "type": "lit",
-      "shader": "lit",
+      "shader": "sprite",
       "sampler": "pixel",
       "albedo": "clip_albedo",
       "specular": "clip_specular",

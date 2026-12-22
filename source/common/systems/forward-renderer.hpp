@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "../components/light.hpp"
+#include "../components/sprite-renderer.hpp"
 #include "../ecs/world.hpp"
 #include "../material/material.hpp"
 #include "../mesh/mesh.hpp"
@@ -28,7 +29,8 @@ struct RenderCommand {
 };
 
 // Draws the world every frame, in the order the project document asks for:
-//   1. opaque objects (any order: the depth test sorts them out),
+//   1. opaque objects (any order: the depth test sorts them out), then sprites. Their transparent
+//      pixels are thrown away rather than blended, so they count as opaque and need no sorting,
 //   2. the sky (behind everything, only where nothing was drawn),
 //   3. transparent objects, sorted from far to near so the blending mixes in the right order.
 // Lit materials also get the scene's lights (every LightComponent in the world, at most
@@ -52,6 +54,7 @@ struct ForwardRenderer {
     // Lists rebuilt every frame
     std::vector<RenderCommand> opaque_commands;
     std::vector<RenderCommand> transparent_commands;
+    std::vector<SpriteRendererComponent*> sprites;
     std::vector<LightComponent*> lights;
     // Shader programs that already received this frame's lights. A uniform keeps its value
     // inside its program until it is changed, so the lights are sent once per frame per shader,
@@ -67,6 +70,9 @@ struct ForwardRenderer {
     bool sky_cylindrical = false;
     float sky_repeats = 4.0f;
     float sky_horizon = 0.22f; // where the horizon is in the strip: 0 = its bottom edge, 1 = its top
+
+    // The square every sprite is drawn with, from (0, 0) to (1, 1). Created with the first sprite.
+    Mesh sprite_square;
 
     // Post-processing
     bool postprocess_enabled = false;
@@ -92,6 +98,10 @@ private:
     // Sets up the command's material, sends its matrices (and the lights, for lit materials)
     // and draws its mesh
     void draw_command(const RenderCommand& command, const glm::mat4& VP, glm::vec3 camera_position);
+
+    // Draws a sprite: picks the picture for the side the camera sees, and lets sprite.vert turn it
+    // toward the camera
+    void draw_sprite(const SpriteRendererComponent* sprite, const glm::mat4& VP, glm::vec3 camera_position, glm::vec3 camera_right);
 
     // Sends the lights, the ambient colors and the camera position to a lit material's shader,
     // if that shader didn't get them yet this frame. The shader must already be in use.

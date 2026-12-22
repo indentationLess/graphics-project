@@ -36,22 +36,26 @@ void CollisionSystem::build_grid(World* world) {
 }
 
 void CollisionSystem::update(World* world, float delta_time) {
-    kinematic_boxes.clear();
-    for(Entity* entity : world->entities) {
-        ColliderComponent* collider = entity->get_component<ColliderComponent>();
-        if(collider && collider->is_kinematic && !collider->is_trigger) kinematic_boxes.push_back(collider->get_world_box());
-    }
-
     // delta_time is 0 right after loading: nothing moves, and on_ground must not change
     if(delta_time > 0.0f) {
         for(Entity* entity : world->entities) {
             PlayerComponent* player = entity->get_component<PlayerComponent>();
             if(!player) continue;
+            find_moving_boxes(world, entity);
             player->on_ground = move_body(entity, entity->get_component<ColliderComponent>(),
                                           player->velocity, delta_time);
         }
     }
     find_trigger_events(world);
+}
+
+void CollisionSystem::find_moving_boxes(World* world, const Entity* body) {
+    moving_boxes.clear();
+    for(Entity* entity : world->entities) {
+        ColliderComponent* collider = entity->get_component<ColliderComponent>();
+        if(!collider || collider->is_trigger || entity == body) continue;
+        if(collider->is_kinematic || collider->is_body()) moving_boxes.push_back(collider->get_world_box());
+    }
 }
 
 bool CollisionSystem::move_body(Entity* body, const ColliderComponent* collider, glm::vec3& velocity, float delta_time) {
@@ -109,7 +113,7 @@ float CollisionSystem::limit_distance(const AABB& box, int axis, float distance)
             for(const AABB& wall : cell->second) stop_at_wall(box, wall, axis, allowed);
         }
     }
-    for(const AABB& wall : kinematic_boxes) stop_at_wall(box, wall, axis, allowed);
+    for(const AABB& wall : moving_boxes) stop_at_wall(box, wall, axis, allowed);
     return allowed;
 }
 

@@ -52,6 +52,7 @@ void PlayState::on_draw(float delta_time) {
     collision_system.update(&world, delta_time);
     game_logic_system.update(&world, collision_system.trigger_events);
     weapon_system.update(&world, application->mouse, delta_time);
+    sprite_animation_system.update(&world, delta_time);
     if(application->keyboard.just_pressed(GLFW_KEY_P)) print_debug_info();
 
     glm::ivec2 size = application->get_framebuffer_size();

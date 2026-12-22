@@ -42,7 +42,7 @@ The file is JSON. `//` and `/* */` comments are allowed. If the file has a synta
 
 Every asset has a **name** (its key), and the rest of the file refers to it by that name. `"include": ["freedoom/materials.json"]` first reads more assets blocks from files in `assets/`. The scene's own entries win over included ones, down to single settings: `"materials": { "startan3": { "tint": [1, 0, 0, 1] } }` only changes the tint of an included material. `freedoom/materials.json` is generated from `assets/freedoom-manifest.json` (see `tools/make_pbr_maps.py`) and needs the scene to define the `lit` shader.
 
-They are loaded in this order: shaders, textures, samplers, meshes, materials. Materials come last because they refer to the others.
+They are loaded in this order: shaders, textures, samplers, meshes, sprites, materials. Materials come last because they refer to the others.
 
 ### `shaders`
 
@@ -79,6 +79,14 @@ The path of an `.obj` file. Faces are triangulated, and faces without normals ge
 
 ```json
 "cube": "models/cube.obj"
+```
+
+### `sprites`
+
+The path of a sprite's `.json` file, which says where each of its pictures is in the atlas texture. Made by `tools/import_freedoom.py`.
+
+```json
+"poss": "freedoom/sprites/poss.json"
 ```
 
 ### `materials`
@@ -244,6 +252,7 @@ Walls, floors and ceilings get static colliders. Neighboring cells with the same
 | `type` | Keys | Meaning |
 |---|---|---|
 | `"Mesh Renderer"` | `mesh`, `material` (names), `uvScale` ([1, 1]) | draws the entity. `uvScale` repeats the textures over the mesh, e.g. `[3, 1]` for a wall three textures wide (`lit` materials only). `visible` (true): `false` hides it |
+| `"Sprite Renderer"` | `atlas`, `material` (names), `pixelSize` (1/32 units), `animation` (the one to start with), `animations` (name -> `{ "frames": "ABCD", "frameTime": 0.15, "loop": true }`) | draws the entity as a flat animated picture that turns toward the camera but stays upright. It shows the side the camera sees: the entity faces its own -Z axis, and its origin is between the feet. The material must be `lit` with the `sprite` shader (`shaders/sprite.vert` + `shaders/lit.frag`), like the generated ones. The entity's `scale` is ignored |
 | `"Camera"` | `cameraType` (`"perspective"` / `"orthographic"`), `fovY` (degrees, default 60), `orthographicHeight` (default 10), `near` (0.1), `far` (100) | the first camera in the world is the one the renderer uses. It looks down the entity's -Z axis, with +Y up |
 | `"Free Camera Controller"` | `mouseSensitivity` (0.01 radians per pixel), `normalMovementSpeed` (1), `runMovementSpeed` (5) | hold the left mouse button to look; WASD move, Q/E up/down, Shift runs |
 | `"Player"` | `moveSpeed` (4), `runSpeed` (7), `jumpSpeed` (5), `gravity` (15), `eyeHeight` (1.6), `mouseSensitivity` (0.002 radians per pixel), `keys` ([], the keycards held at the start), `ammo` ({}, e.g. `{ "shells": 20 }`) | the player's body, with its origin at the feet. Give it a child with a `"Camera"`, which is placed at `eyeHeight`. The mouse looks (the cursor is locked), WASD walk, Shift runs, Space jumps, F switches a spot `"Light"` that is a child of the camera (the flashlight). The body's Y rotation is the starting heading, the camera's X rotation the starting tilt. Use this or the free camera in a scene, not both. The entity must be a root and needs a `"Collider"` |
@@ -251,7 +260,7 @@ Walls, floors and ceilings get static colliders. Neighboring cells with the same
 | `"Weapon"` | `damage` (10, per pellet), `pellets` (1), `spread` (0 degrees), `range` (50), `fireRate` (2 per second), `ammoType` (none = endless), `muzzle` (child name), `flashTime` (0.05 s), `recoilDistance` (0.05), `recoilAngle` (10 degrees) | a gun, on a child of the player's camera. The left mouse button fires `pellets` rays from the camera, which damage the first collider they hit if it has `"Health"`. The child named `muzzle` has its light and mesh switched on during the flash |
 | `"Pickup"` | `kind` (`"health"` / `"armor"` / `"ammo"` / `"key"`), `amount` (1), `name` (which ammo or key) | collected by the player on touch, then deleted. Health and armor stay if the player is already full. Needs a `trigger` `"Collider"` |
 | `"Door"` | `requiredKey` (none), `openOffset` ([0, 4, 0]), `speed` (5 units/s), `openDistance` (1.5), `closeDelay` (2 seconds) | a sliding door that moves by `openOffset` to open. Without a `requiredKey` it opens when a body comes within `openDistance`; with one, when the player presses E there and has the key. It closes `closeDelay` seconds after nobody needs it, and opens again rather than close on somebody. Needs a `kinematic` box `"Collider"`, and must be a root |
-| `"Collider"` | `shape` (`"box"` / `"sphere"`, default box), `size` ([1, 1, 1], box only), `radius` (0.5, sphere only), `offset` ([0, 0, 0]), `static` (false), `kinematic` (false), `trigger` (false) | a solid shape for collisions and ray-picking, centered on the entity's position plus `offset`. **Sizes are in world units: the entity's `scale` and `rotation` don't change them.** `static` blocks moving bodies (walls, floors) and must not move. `kinematic` blocks them too, but may move (doors). `trigger` blocks nothing but reports the bodies inside it. None of them = a moving body, like the player. A static sphere blocks movement as the box around it; triggers and rays use the exact sphere |
+| `"Collider"` | `shape` (`"box"` / `"sphere"`, default box), `size` ([1, 1, 1], box only), `radius` (0.5, sphere only), `offset` ([0, 0, 0]), `static` (false), `kinematic` (false), `trigger` (false) | a solid shape for collisions and ray-picking, centered on the entity's position plus `offset`. **Sizes are in world units: the entity's `scale` and `rotation` don't change them.** `static` blocks moving bodies (walls, floors) and must not move. `kinematic` blocks them too, but may move (doors). `trigger` blocks nothing but reports the bodies inside it. None of them = a moving body, like the player and the enemies; bodies also block each other. A static sphere blocks movement as the box around it; triggers and rays use the exact sphere |
 | `"Movement"` | `linearVelocity` (units/s), `angularVelocity` (degrees/s) | moves and spins the entity every frame. `bobHeight` (0) and `bobTime` (2 seconds) make it float up and down |
 | `"Light"` | `lightType` (`"point"` / `"directional"` / `"spot"`, default point), `color` ([1, 1, 1]), `intensity` (1), `attenuation` ([constant, linear, quadratic], default [1, 0, 0]; point and spot), `cone` (`{ "inner": 15, "outer": 25 }` in degrees; spot only), `enabled` (true) | a light source. Its position and direction come from the entity: it sits at the entity's origin and shines down its -Z axis |
 

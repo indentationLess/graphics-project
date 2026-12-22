@@ -368,7 +368,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 8: Sprite enemies (3D)**
 
-- **SpriteRendererComponent** `{atlas, material, animation, frame}`, using the atlas and JSON sidecar from Step 3.
+- **SpriteRendererComponent** `{atlas, material, animations, animation, time}`, using the atlas and JSON sidecar from Step 3 (loaded as a `SpriteAtlas` asset).
 - Renderer: sprites are drawn as camera-facing, Y-locked quads with the lit shader (normal toward the camera, alpha-tested, `sprite.vert` building the quad from the entity position and the camera's right vector).
 - **8-way rotation** choice from the angle between the enemy's facing and the direction to the camera, with the mirror flag (3D).
 - **SpriteAnimationSystem:** per-state frame lists (`walk`, `attack`, `pain`, `death`) from the prefab, advanced on a timer.

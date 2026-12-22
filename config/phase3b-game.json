@@ -16,6 +16,7 @@
       "shaders": {
         "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
         "lit": { "vs": "shaders/lit.vert", "fs": "shaders/lit.frag" },
+        "sprite": { "vs": "shaders/sprite.vert", "fs": "shaders/lit.frag" },
         "sky": { "vs": "shaders/sky.vert", "fs": "shaders/sky.frag" }
       },
       "samplers": {
@@ -101,6 +102,8 @@
         "T": "audio_rack",
         "S": "server_rack",
         "d": "desk",
+        "z": "zombie",
+        "i": "imp",
         // Doors are two cells wide: the symbol marks the left or upper cell, and the next one is floor
         "D": "door",
         "R": "red_door",
@@ -110,7 +113,7 @@
         "%%%%%%%%%%%===========",
         "%.K.T.SS..%=...s....X=",
         "%..L...L..%=...L..c..=",
-        "%.........r..........=",
+        "%...i.....r....z.....=",
         "%......C.s.....cC..H.=",
         "%..L...L..%=.........=",
         "%......d..%====..=====",
@@ -118,7 +121,7 @@
         "   #D.#       #R.#    ",
         "BBBB,,BBBBBBBBB,,BBBBB",
         "B,s,,,,,,,A,,,,,,,,,,B",
-        "B,,l,,,,,,,,,,,,,,l,,B",
+        "B,,l,,,,,,,,,z,,,,l,,B",
         "B,,,,BB,,,cC,,,BB,,,,B",
         "B,,,,h,,,,,,,,,,,,s,,B",
         "BBBBBBBBB,,,BBBBBBBBBB",
@@ -433,6 +436,44 @@
           { "name": "radio", "position": [-0.6, 0.9, -0.1], "rotation": [0, 15, 0], "components": [ { "type": "Mesh Renderer", "mesh": "radio", "material": "radio" } ] },
           { "name": "power_supply", "position": [0.6, 0.9, -0.1], "rotation": [0, -20, 0], "components": [ { "type": "Mesh Renderer", "mesh": "power_supply", "material": "power_supply" } ] },
           { "name": "keyboard", "position": [0, 0.9, 0.2], "components": [ { "type": "Mesh Renderer", "mesh": "keyboard", "material": "keyboard" } ] }
+        ]
+      },
+      "zombie": {
+        // Faces down the map. For now it only stands there and walks on the spot
+        "name": "zombie",
+        "rotation": [0, 180, 0],
+        "components": [
+          {
+            "type": "Sprite Renderer", "atlas": "poss", "material": "poss", "pixelSize": 0.03125,
+            "animation": "walk",
+            "animations": {
+              "walk": { "frames": "ABCD", "frameTime": 0.2 },
+              "attack": { "frames": "EF", "frameTime": 0.2, "loop": false },
+              "pain": { "frames": "G", "frameTime": 0.2, "loop": false },
+              "death": { "frames": "HIJKL", "frameTime": 0.15, "loop": false }
+            }
+          },
+          { "type": "Collider", "size": [0.8, 1.75, 0.8], "offset": [0, 0.875, 0] },
+          { "type": "Health", "health": 30, "removeOnDeath": true }
+        ]
+      },
+      "imp": {
+        // Faces down the map. For now it only stands there and walks on the spot
+        "name": "imp",
+        "rotation": [0, 180, 0],
+        "components": [
+          {
+            "type": "Sprite Renderer", "atlas": "troo", "material": "troo", "pixelSize": 0.03125,
+            "animation": "walk",
+            "animations": {
+              "walk": { "frames": "ABCD", "frameTime": 0.2 },
+              "attack": { "frames": "EFG", "frameTime": 0.2, "loop": false },
+              "pain": { "frames": "H", "frameTime": 0.2, "loop": false },
+              "death": { "frames": "IJKLM", "frameTime": 0.15, "loop": false }
+            }
+          },
+          { "type": "Collider", "size": [0.8, 1.75, 0.8], "offset": [0, 0.875, 0] },
+          { "type": "Health", "health": 60, "removeOnDeath": true }
         ]
       },
       "exit": {

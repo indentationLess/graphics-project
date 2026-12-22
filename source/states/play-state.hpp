@@ -9,11 +9,12 @@
 #include "../common/systems/game-logic.hpp"
 #include "../common/systems/movement.hpp"
 #include "../common/systems/player-controller.hpp"
+#include "../common/systems/sprite-animation.hpp"
 #include "../common/systems/weapon.hpp"
 
 // The state that runs a scene: loads the config's "scene" (assets, prefabs, world, level, renderer), then every
 // frame runs the systems in order: player and free camera controllers,
-// movement, doors, collision, game logic, weapon, renderer. A scene uses one controller or the other: a "Player" entity or a
+// movement, doors, collision, game logic, weapon, sprite animation, renderer. A scene uses one controller or the other: a "Player" entity or a
 // "Free Camera Controller" on the camera.
 struct PlayState : public State {
     World world;
@@ -25,6 +26,7 @@ struct PlayState : public State {
     CollisionSystem collision_system;
     GameLogicSystem game_logic_system;
     WeaponSystem weapon_system;
+    SpriteAnimationSystem sprite_animation_system;
 
     void on_initialize() override;
     void on_draw(float delta_time) override;

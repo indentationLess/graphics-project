@@ -2,7 +2,9 @@
 
 #include <stdio.h>
 #include <algorithm>
+#include <cmath>
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "../asset-loader.hpp"
@@ -147,11 +149,58 @@ void ForwardRenderer::draw_command(const RenderCommand& command, const glm::mat4
     command.mesh->draw();
 }
 
+void ForwardRenderer::draw_sprite(const SpriteRendererComponent* sprite, const glm::mat4& VP, glm::vec3 camera_position, glm::vec3 camera_right) {
+    if(!sprite->atlas || !sprite->material || !sprite->material->shader) return;
+
+    // 1. Which side do we see? The angle from where the character looks (its -Z axis) to where the
+    //    camera is, measured in the character's own space, counter-clockwise from above.
+    glm::mat4 M = sprite->owner->get_model_matrix();
+    glm::vec3 position = glm::vec3(M * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+    glm::vec3 to_camera = glm::vec3(glm::inverse(M) * glm::vec4(camera_position - position, 0.0f));
+    float angle = std::atan2(-to_camera.x, -to_camera.z);
+    // Eight sectors of 45 degrees, each centered on its view's direction. + 8 keeps it positive.
+    int direction = ((int)std::round(angle / glm::quarter_pi<float>()) + 8) % 8;
+    const SpriteView* view = sprite->atlas->get_view(sprite->get_frame(), direction);
+    if(!view) return;
+
+    // 2. The picture's edges around the origin. Many of Doom's pictures reach a few pixels below
+    //    the floor, where the depth test would cut off the feet: move those up to stand on it.
+    glm::vec2 low = -view->origin * sprite->pixel_size;
+    glm::vec2 high = low + view->size * sprite->pixel_size;
+    if(low.y < 0.0f) {
+        high.y -= low.y;
+        low.y = 0.0f;
+    }
+
+    // 3. Draw the square, stretched to those edges by the vertex shader
+    if(!sprite_square.vao) {
+        std::vector<Vertex> vertices(4);
+        const glm::vec2 corners[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        for(int i = 0; i < 4; i++) {
+            vertices[i].position = glm::vec3(corners[i], 0.0f);
+            vertices[i].color = {255, 255, 255, 255};
+            vertices[i].tex_coord = corners[i];
+            vertices[i].normal = glm::vec3(0.0f, 0.0f, 1.0f);
+        }
+        sprite_square.create(vertices, {0, 1, 2, 2, 3, 0});
+    }
+    const Material* material = sprite->material;
+    material->setup();
+    glUniformMatrix4fv(material->get_uniform_location("VP"), 1, GL_FALSE, &VP[0][0]);
+    glUniform3fv(material->get_uniform_location("sprite_position"), 1, &position[0]);
+    glUniform3fv(material->get_uniform_location("camera_right"), 1, &camera_right[0]);
+    glUniform4f(material->get_uniform_location("sprite_rectangle"), low.x, low.y, high.x, high.y);
+    glUniform4f(material->get_uniform_location("sprite_uv"), view->uv_min.x, view->uv_min.y, view->uv_max.x, view->uv_max.y);
+    if(const LitMaterial* lit = dynamic_cast<const LitMaterial*>(material)) send_lights(lit, camera_position);
+    sprite_square.draw();
+}
+
 void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
     // 1. Find the camera, the lights and every drawable entity
     CameraComponent* camera = nullptr;
     opaque_commands.clear();
     transparent_commands.clear();
+    sprites.clear();
     lights.clear();
     programs_with_lights.clear();
     for(Entity* entity : world->entities) {
@@ -165,6 +214,9 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
                 warned_too_many_lights = true;
             }
         }
+
+        SpriteRendererComponent* sprite = entity->get_component<SpriteRendererComponent>();
+        if(sprite) sprites.push_back(sprite);
 
         MeshRendererComponent* renderer = entity->get_component<MeshRendererComponent>();
         if(!renderer || !renderer->visible || !renderer->mesh || !renderer->material) continue; // group nodes are not drawn
@@ -214,6 +266,10 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
     // 5. Opaque objects
     for(const RenderCommand& command : opaque_commands)
         draw_command(command, VP, camera_position);
+    // The camera never rolls, so its right is horizontal. Normalized in case the camera is scaled.
+    glm::vec3 camera_right = glm::normalize(glm::vec3(camera_matrix * glm::vec4(1.0f, 0.0f, 0.0f, 0.0f)));
+    for(const SpriteRendererComponent* sprite : sprites)
+        draw_sprite(sprite, VP, camera_position, camera_right);
 
     // 6. Sky: a sphere that follows the camera (so it can never be reached), drawn after the
     //    opaque objects so the depth test skips every pixel they already cover.
@@ -251,6 +307,7 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
 void ForwardRenderer::destroy() {
     destroy_render_targets();
     postprocess_sampler.destroy();
+    sprite_square.destroy();
     if(fullscreen_vertex_array) glDeleteVertexArrays(1, &fullscreen_vertex_array);
     fullscreen_vertex_array = 0;
     postprocess_enabled = false;
