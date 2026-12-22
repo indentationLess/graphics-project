@@ -5,19 +5,23 @@
 #include "../common/systems/forward-renderer.hpp"
 #include "../common/systems/free-camera-controller.hpp"
 #include "../common/systems/movement.hpp"
+#include "../common/systems/player-controller.hpp"
 
 // The state that runs a scene: loads the config's "scene" (assets, world, renderer), then every
-// frame runs the systems in order: camera controller, movement, renderer.
+// frame runs the systems in order: player and free camera controllers,
+// movement, renderer. A scene uses one controller or the other: a "Player" entity or a
+// "Free Camera Controller" on the camera.
 struct PlayState : public State {
     World world;
     ForwardRenderer renderer;
+    PlayerControllerSystem player_controller;
     FreeCameraControllerSystem camera_controller;
     MovementSystem movement_system;
 
     void on_initialize() override;
     void on_draw(float delta_time) override;
     void on_destroy() override;
-    // Rebuilds the scene from the (re-read) config file but keeps the camera where it was,
+    // Rebuilds the scene from the (re-read) config file but keeps the camera (and the player) where it was,
     // so tuning the scene doesn't throw away the view you were looking from
     void on_reload() override;
 };

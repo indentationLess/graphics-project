@@ -6,7 +6,7 @@ A config file describes a window and a scene. Nothing about the scene is in the 
 game [config.json]        (default: config/phase2-test.json)
 ```
 
-While the game runs, saving the file reloads the scene (or press F5, which also picks up changed shaders, textures and models). The camera stays where it was. If the saved file has a syntax error, the game prints it and keeps the current scene.
+While the game runs, saving the file reloads the scene (or press F5, which also picks up changed shaders, textures and models). The camera (and the player) stays where it was. If the saved file has a syntax error, the game prints it and keeps the current scene.
 
 The file is JSON. `//` and `/* */` comments are allowed. If the file has a syntax error, the game prints the line and column and stops. A misspelled asset name, component type or OpenGL enum prints a message and is skipped, so one typo doesn't crash the game.
 
@@ -192,6 +192,7 @@ An array of entities. Each entity's transform is **relative to its parent**, and
 | `"Mesh Renderer"` | `mesh`, `material` (names) | draws the entity |
 | `"Camera"` | `cameraType` (`"perspective"` / `"orthographic"`), `fovY` (degrees, default 60), `orthographicHeight` (default 10), `near` (0.1), `far` (100) | the first camera in the world is the one the renderer uses. It looks down the entity's -Z axis, with +Y up |
 | `"Free Camera Controller"` | `mouseSensitivity` (0.01 radians per pixel), `normalMovementSpeed` (1), `runMovementSpeed` (5) | hold the left mouse button to look; WASD move, Q/E up/down, Shift runs |
+| `"Player"` | `moveSpeed` (4), `runSpeed` (7), `jumpSpeed` (5), `gravity` (15), `eyeHeight` (1.6), `mouseSensitivity` (0.002 radians per pixel) | the player's body, with its origin at the feet. Give it a child with a `"Camera"`, which is placed at `eyeHeight`. The mouse looks (the cursor is locked), WASD walk, Shift runs, Space jumps. The body's Y rotation is the starting heading, the camera's X rotation the starting tilt. Use this or the free camera in a scene, not both |
 | `"Movement"` | `linearVelocity` (units/s), `angularVelocity` (degrees/s) | moves and spins the entity every frame |
 | `"Light"` | `lightType` (`"point"` / `"directional"` / `"spot"`, default point), `color` ([1, 1, 1]), `intensity` (1), `attenuation` ([constant, linear, quadratic], default [1, 0, 0]; point and spot), `cone` (`{ "inner": 15, "outer": 25 }` in degrees; spot only) | a light source. Its position and direction come from the entity: it sits at the entity's origin and shines down its -Z axis |
 

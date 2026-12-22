@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include "input/keyboard.hpp"
+#include "input/mouse.hpp"
 
 struct Application;
 
@@ -33,7 +34,7 @@ struct State {
     virtual ~State() {}
 };
 
-// Owns the window, the config file, the keyboard and the game loop, and switches between states.
+// Owns the window, the config file, the keyboard, the mouse and the game loop, and switches between states.
 //
 //   Application application;
 //   application.register_state<PlayState>("play");
@@ -46,6 +47,7 @@ struct Application {
     std::string config_path;
     nlohmann::json config; // the whole config file: "window" and "scene"
     Keyboard keyboard;
+    Mouse mouse;
 
     // Every state the game can switch to, by name (owned)
     std::unordered_map<std::string, State*> states;

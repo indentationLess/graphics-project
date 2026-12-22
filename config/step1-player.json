@@ -1,0 +1,172 @@
+// Phase 3B, Step 1 checkpoint: the lighting test room (config/phase3-lighting.json) with a player
+// instead of the free camera. The mouse looks, WASD walk, Shift runs, Space jumps, ESC quits.
+// There is no collision yet (Step 2): the floor is y = 0 everywhere, and walls can be walked through.
+{
+    "window": {
+        "title": "SWGCG301 Phase 3B Step 1: Player",
+        "size": [1280, 720],
+        "fullscreen": false
+    },
+    "scene": {
+        "assets": {
+            "shaders": {
+                "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
+                "lit": { "vs": "shaders/lit.vert", "fs": "shaders/lit.frag" },
+                "sky": { "vs": "shaders/sky.vert", "fs": "shaders/sky.frag" }
+            },
+            "textures": {
+                "sky": "textures/sky.png",
+                "tiles_albedo": "textures/tiles_albedo.png",
+                "tiles_specular": "textures/tiles_specular.png",
+                "tiles_roughness": "textures/tiles_roughness.png",
+                "tiles_ao": "textures/tiles_ao.png",
+                "tiles_emissive": "textures/tiles_emissive.png"
+            },
+            "samplers": {
+                "sky": { "MAG_FILTER": "GL_LINEAR", "MIN_FILTER": "GL_LINEAR", "WRAP_S": "GL_REPEAT", "WRAP_T": "GL_CLAMP_TO_EDGE" },
+                "smooth": { "MAG_FILTER": "GL_LINEAR", "MIN_FILTER": "GL_LINEAR_MIPMAP_LINEAR", "WRAP_S": "GL_REPEAT", "WRAP_T": "GL_REPEAT", "MAX_ANISOTROPY": 16 }
+            },
+            "meshes": {
+                "cube": "models/cube.obj",
+                "sphere": "models/sphere.obj",
+                "torus": "models/torus.obj"
+            },
+            "materials": {
+                "sky": {
+                    "type": "textured", "shader": "sky", "texture": "sky", "sampler": "sky",
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true, "culledFace": "GL_FRONT" },
+                        "depthTesting": { "enabled": true, "function": "GL_LEQUAL" }
+                    }
+                },
+                "tiles": {
+                    "type": "lit", "shader": "lit", "sampler": "smooth",
+                    "albedo": "tiles_albedo",
+                    "specular": "tiles_specular",
+                    "roughness": "tiles_roughness",
+                    "ambientOcclusion": "tiles_ao",
+                    "emissive": "tiles_emissive",
+                    "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+                },
+                "plain": {
+                    "type": "lit", "shader": "lit",
+                    "tint": [0.8, 0.8, 0.8, 1.0],
+                    "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } }
+                },
+                "glass": {
+                    "type": "lit", "shader": "lit",
+                    "tint": [0.6, 0.8, 1.0, 0.35],
+                    "transparent": true,
+                    "pipelineState": {
+                        "faceCulling": { "enabled": true },
+                        "depthTesting": { "enabled": true },
+                        "blending": { "enabled": true, "sourceFactor": "GL_SRC_ALPHA", "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA" },
+                        "depthMask": false
+                    }
+                },
+                // Unlit markers showing where the point lights are
+                "marker_red": { "type": "tinted", "shader": "tinted", "tint": [1, 0.3, 0.3, 1],
+                                "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } } },
+                "marker_green": { "type": "tinted", "shader": "tinted", "tint": [0.3, 1, 0.3, 1],
+                                  "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } } },
+                "marker_blue": { "type": "tinted", "shader": "tinted", "tint": [0.3, 0.5, 1, 1],
+                                 "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } } },
+                "marker_spot": { "type": "tinted", "shader": "tinted", "tint": [1, 0.95, 0.7, 1],
+                                 "pipelineState": { "faceCulling": { "enabled": true }, "depthTesting": { "enabled": true } } }
+            }
+        },
+        "renderer": {
+            "clearColor": [0.05, 0.05, 0.08, 1.0],
+            "ambient": { "sky": [0.10, 0.11, 0.16], "ground": [0.04, 0.03, 0.03] },
+            "sky": { "mesh": "sphere", "material": "sky" }
+        },
+        "world": [
+            {
+                // The body: its origin is at the feet, and it turns left/right
+                "name": "player",
+                "position": [0, 0, 5],
+                "components": [
+                    { "type": "Player", "moveSpeed": 4, "runSpeed": 7, "jumpSpeed": 5, "gravity": 15,
+                      "eyeHeight": 1.6, "mouseSensitivity": 0.002 }
+                ],
+                "children": [
+                    // The head: placed at eyeHeight by the controller, and it tilts up/down
+                    { "name": "camera", "components": [ { "type": "Camera", "fovY": 70, "near": 0.1, "far": 100 } ] }
+                ]
+            },
+            {
+                // Dim blue moonlight from above, shining down and to the side
+                "name": "moon",
+                "rotation": [-55, 30, 0],
+                "components": [ { "type": "Light", "lightType": "directional", "color": [0.6, 0.7, 1.0], "intensity": 0.25 } ]
+            },
+            {
+                "name": "room",
+                "children": [
+                    { "name": "floor", "position": [0, -0.1, 0], "scale": [12, 0.2, 12],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "tiles" } ] },
+                    { "name": "back_wall", "position": [0, 3, -6], "scale": [12, 6, 0.2],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "tiles" } ] },
+                    { "name": "left_wall", "position": [-6, 3, 0], "scale": [0.2, 6, 12],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "tiles" } ] },
+                    { "name": "right_wall", "position": [6, 3, 0], "scale": [0.2, 6, 12],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "plain" } ] }
+                ]
+            },
+            {
+                "name": "models",
+                "children": [
+                    { "name": "torus", "position": [-3, 1.5, 0], "scale": [1.2, 1.2, 1.2],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "torus", "material": "tiles" },
+                                      { "type": "Movement", "angularVelocity": [30, 60, 0] } ] },
+                    { "name": "ball", "position": [0, 1.5, 0], "scale": [1.2, 1.2, 1.2],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "sphere", "material": "tiles" },
+                                      { "type": "Movement", "angularVelocity": [0, 40, 0] } ] },
+                    { "name": "crate", "position": [3, 1.5, 0], "scale": [1.2, 1.2, 1.2],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "plain" },
+                                      { "type": "Movement", "angularVelocity": [20, 45, 10] } ] },
+                    { "name": "glass_panel", "position": [0, 1.5, 3], "scale": [3, 2.5, 0.1],
+                      "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "glass" } ] }
+                ]
+            },
+            {
+                // The point lights are children of a spinning entity: their positions come from
+                // their entity's world matrix, so they orbit the room with no extra code
+                "name": "light_orbit",
+                "position": [0, 2.5, 0],
+                "components": [ { "type": "Movement", "angularVelocity": [0, 35, 0] } ],
+                "children": [
+                    { "name": "red_light", "position": [4, 0, 0],
+                      "components": [ { "type": "Light", "lightType": "point", "color": [1, 0.2, 0.15], "intensity": 2,
+                                        "attenuation": [1, 0.09, 0.032] } ],
+                      "children": [ { "name": "red_marker", "scale": [0.12, 0.12, 0.12],
+                                      "components": [ { "type": "Mesh Renderer", "mesh": "sphere", "material": "marker_red" } ] } ] },
+                    { "name": "green_light", "position": [-2, 0, 3.46],
+                      "components": [ { "type": "Light", "lightType": "point", "color": [0.2, 1, 0.3], "intensity": 2,
+                                        "attenuation": [1, 0.09, 0.032] } ],
+                      "children": [ { "name": "green_marker", "scale": [0.12, 0.12, 0.12],
+                                      "components": [ { "type": "Mesh Renderer", "mesh": "sphere", "material": "marker_green" } ] } ] },
+                    { "name": "blue_light", "position": [-2, 0, -3.46],
+                      "components": [ { "type": "Light", "lightType": "point", "color": [0.25, 0.4, 1], "intensity": 2,
+                                        "attenuation": [1, 0.09, 0.032] } ],
+                      "children": [ { "name": "blue_marker", "scale": [0.12, 0.12, 0.12],
+                                      "components": [ { "type": "Mesh Renderer", "mesh": "sphere", "material": "marker_blue" } ] } ] }
+                ]
+            },
+            {
+                // A spot light high on the back wall, sweeping left and right across the models.
+                // It shines down its entity's -Z axis, tilted 35 degrees down.
+                "name": "spot_pivot",
+                "position": [0, 5.5, -5],
+                "components": [ { "type": "Movement", "angularVelocity": [0, 25, 0] } ],
+                "children": [
+                    { "name": "spot_light", "rotation": [-35, 0, 0],
+                      "components": [ { "type": "Light", "lightType": "spot", "color": [1, 0.95, 0.7], "intensity": 6,
+                                        "attenuation": [1, 0.045, 0.0075], "cone": { "inner": 12, "outer": 20 } } ],
+                      "children": [ { "name": "spot_marker", "scale": [0.15, 0.15, 0.15],
+                                      "components": [ { "type": "Mesh Renderer", "mesh": "sphere", "material": "marker_spot" } ] } ] }
+                ]
+            }
+        ]
+    }
+}

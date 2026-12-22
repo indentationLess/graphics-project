@@ -1,0 +1,34 @@
+#pragma once
+
+#include <glm/glm.hpp>
+
+#include "../ecs/component.hpp"
+
+// Makes an entity the player's body, walked around by PlayerControllerSystem.
+// The body's origin is at the player's FEET. It only turns left/right; its child entity with a
+// Camera component is the head, which sits at eye_height and tilts up/down.
+//
+// Scene file: { "type": "Player", "moveSpeed": 4, "runSpeed": 7, "jumpSpeed": 5, "gravity": 15,
+//               "eyeHeight": 1.6, "mouseSensitivity": 0.002 }
+struct PlayerComponent : public Component {
+    float move_speed = 4.0f;          // units per second
+    float run_speed = 7.0f;           // units per second while Shift is held
+    float jump_speed = 5.0f;          // upward speed at the start of a jump; height = jump_speed^2 / (2 * gravity)
+    float gravity = 15.0f;            // units per second^2, pulling down
+    float eye_height = 1.6f;          // how high the camera is above the feet
+    float mouse_sensitivity = 0.002f; // radians of turn per pixel of mouse movement
+
+    // State, changed every frame (not read from the file)
+    glm::vec3 velocity = glm::vec3(0.0f); // units per second, in world space
+    bool on_ground = false;               // standing on something, so a jump is allowed
+
+    void deserialize(const nlohmann::json& data) override {
+        if(!data.is_object()) return;
+        move_speed = data.value("moveSpeed", move_speed);
+        run_speed = data.value("runSpeed", run_speed);
+        jump_speed = data.value("jumpSpeed", jump_speed);
+        gravity = data.value("gravity", gravity);
+        eye_height = data.value("eyeHeight", eye_height);
+        mouse_sensitivity = data.value("mouseSensitivity", mouse_sensitivity);
+    }
+};

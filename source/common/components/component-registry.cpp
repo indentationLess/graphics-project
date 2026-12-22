@@ -8,6 +8,7 @@
 #include "light.hpp"
 #include "mesh-renderer.hpp"
 #include "movement.hpp"
+#include "player.hpp"
 
 Component* create_component(const std::string& type) {
     // Scene-file "type" -> a function that creates that component
@@ -17,6 +18,7 @@ Component* create_component(const std::string& type) {
         {"Free Camera Controller", []() -> Component* { return new FreeCameraControllerComponent(); }},
         {"Movement", []() -> Component* { return new MovementComponent(); }},
         {"Light", []() -> Component* { return new LightComponent(); }},
+        {"Player", []() -> Component* { return new PlayerComponent(); }},
     };
     auto found = factories.find(type);
     if(found == factories.end()) {

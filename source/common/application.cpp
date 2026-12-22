@@ -125,6 +125,7 @@ int Application::run(const std::string& config_path, const std::string& first_st
     while(!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         keyboard.update(window);
+        mouse.update(window);
 
         // Switch state if one was asked for last frame
         bool loaded_something = false;

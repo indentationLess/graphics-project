@@ -1,8 +1,9 @@
 // Starts the game: picks the config file and runs the application in its first state.
 //
 // Usage: game [config.json]   (defaults to config/phase2-test.json; format: docs/SCENE_FORMAT.md)
-// Controls: hold the LEFT mouse button to look around, WASD to move, Q/E up/down, Shift to run,
-//           F5 reloads the config file (saving it also reloads), ESC quits.
+// Controls: F5 reloads the config file (saving it also reloads), ESC quits.
+//   Player scenes:      the mouse looks around, WASD to walk, Shift to run, Space to jump.
+//   Free camera scenes: hold the LEFT mouse button to look around, WASD to move, Q/E up/down, Shift to run.
 
 #include "common/application.hpp"
 #include "states/play-state.hpp"
