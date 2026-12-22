@@ -376,9 +376,9 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 9: Enemy AI and combat**
 
-- **EnemyComponent** `{state, sight_range, attack_range, attack_cooldown, move_speed, turn_speed}` and the **IEnemyBrain** interface (4.1), with **FSMBrain** only for now: idle → chase (line of sight via `raycast`) → attack → pain → dead.
+- **EnemyComponent** `{action, sight_range, attack_range, attack_cooldown, move_speed, turn_speed}` and the **IEnemyBrain** interface (4.1), with **FSMBrain** only for now: idle → chase (line of sight via `raycast`) → attack. Pain and death are not decisions, so the EnemyAISystem handles them for every brain.
 - **EnemyAISystem** builds `BrainInput` (bearing, distance, visibility, whisker rays), calls the brain, writes the velocity; enemies use the same `CollisionSystem` as the player.
-- Attacks: hitscan for zombies, **ProjectileSystem** for imps: an emissive fireball with a point light child and a trigger collider that damages what it hits.
+- Attacks: hitscan for zombies, **ProjectileSystem** for imps: an emissive fireball with a point light that damages what it hits. It casts a ray along each frame's step instead of using a trigger collider, because triggers don't report walls and a fast projectile could jump over a thin one.
 - Pain and death drive the sprite animations; dead enemies drop their collider and stay as a corpse sprite.
 - _Checkpoint:_ in level 1 enemies notice the player, chase, shoot and throw lit fireballs, flinch when hit and die.
 
@@ -481,13 +481,14 @@ The checkout is heavy (~60 MB, plus its history), but our repo only stores a poi
 ### 4.1 One interface, several brains
 
 ```cpp
-struct BrainInput  { float targetBearing; float targetDistance; bool targetVisible;
-                     float rays[N_RAYS];          // whisker distances, normalized 0..1
-                     float health; float damageTaken; };
-struct BrainOutput { float turn; float forward; float strafe; bool attack; bool flee; };
+struct BrainInput  { bool target_known, target_visible; float target_bearing, target_distance;
+                     bool can_attack;
+                     float whiskers[WHISKER_COUNT]; // free distances around the body, normalized 0..1
+                     float health, damage_taken; };
+struct BrainOutput { float turn, forward, strafe; bool attack; }; // to flee: a negative forward
 
-class IEnemyBrain { public: virtual BrainOutput think(const BrainInput&, float dt) = 0; };
-class FSMBrain        : public IEnemyBrain { /* idle -> chase -> attack -> pain -> dead */ };
+struct IEnemyBrain { virtual BrainOutput think(const BrainInput&, float delta_time) = 0; };
+struct FSMBrain       : public IEnemyBrain { /* idle -> chase -> attack */ };
 class MLPBrain        : public IEnemyBrain { /* small dense net, weights from a file */ };
 class PixelPolicyBrain: public IEnemyBrain { /* optional: pretrained CNN on a rendered view */ };
 class ConnectomeBrain : public IEnemyBrain { /* optional: fly brain LIF simulation */ };

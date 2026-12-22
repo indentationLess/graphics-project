@@ -4,13 +4,10 @@
 #include <algorithm>
 #include <cmath>
 
-#include <glm/gtc/constants.hpp>
-
-#include "../components/health.hpp"
 #include "../components/light.hpp"
 #include "../components/mesh-renderer.hpp"
 #include "../components/player.hpp"
-#include "collision.hpp"
+#include "combat.hpp"
 
 void WeaponSystem::update(World* world, const Mouse& mouse, float delta_time) {
     for(Entity* entity : world->entities) {
@@ -44,20 +41,8 @@ void WeaponSystem::shoot(World* world, const WeaponComponent* weapon, const Enti
     glm::mat4 M = camera->get_model_matrix();
     glm::vec3 origin = glm::vec3(M * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
 
-    std::uniform_real_distribution<float> zero_to_one(0.0f, 1.0f);
-    for(int i = 0; i < weapon->pellets; i++) {
-        // A random point in a circle one unit in front of the camera. The square root spreads the
-        // points evenly: without it they would crowd around the center.
-        float distance = std::tan(weapon->spread) * std::sqrt(zero_to_one(random));
-        float angle = zero_to_one(random) * glm::two_pi<float>();
-        glm::vec4 aim = glm::vec4(distance * glm::cos(angle), distance * glm::sin(angle), -1.0f, 0.0f);
-
-        RaycastHit hit = raycast(world, origin, glm::vec3(M * aim), weapon->range, shooter);
-        HealthComponent* health = hit.entity ? hit.entity->get_component<HealthComponent>() : nullptr;
-        if(!health) continue; // missed, or hit a wall
-        health->take_damage(weapon->damage);
-        if(health->is_dead() && health->remove_on_death) world->mark_for_removal(hit.entity);
-    }
+    for(int i = 0; i < weapon->pellets; i++)
+        shoot_bullet(world, random, origin, glm::mat3(M), weapon->spread, weapon->range, weapon->damage, shooter);
 }
 
 void WeaponSystem::animate(World* world, WeaponComponent* weapon, float delta_time) {

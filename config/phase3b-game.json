@@ -111,7 +111,7 @@
       },
       "grid": [
         "%%%%%%%%%%%===========",
-        "%.K.T.SS..%=...s....X=",
+        "%.K.T.SS..%=.i.s....X=",
         "%..L...L..%=...L..c..=",
         "%...i.....r....z.....=",
         "%......C.s.....cC..H.=",
@@ -120,7 +120,7 @@
         "%%%%..%%%%%   #L.#    ",
         "   #D.#       #R.#    ",
         "BBBB,,BBBBBBBBB,,BBBBB",
-        "B,s,,,,,,,A,,,,,,,,,,B",
+        "B,s,z,,,,,A,,,,,,,,,,B",
         "B,,l,,,,,,,,,z,,,,l,,B",
         "B,,,,BB,,,cC,,,BB,,,,B",
         "B,,,,h,,,,,,,,,,,,s,,B",
@@ -439,33 +439,40 @@
         ]
       },
       "zombie": {
-        // Faces down the map. For now it only stands there and walks on the spot
+        // Shoots bullets that hit at once, but not very precisely. Faces down the map
         "name": "zombie",
         "rotation": [0, 180, 0],
         "components": [
           {
             "type": "Sprite Renderer", "atlas": "poss", "material": "poss", "pixelSize": 0.03125,
-            "animation": "walk",
+            "animation": "idle",
             "animations": {
+              "idle": { "frames": "AB", "frameTime": 0.5 },
               "walk": { "frames": "ABCD", "frameTime": 0.2 },
-              "attack": { "frames": "EF", "frameTime": 0.2, "loop": false },
+              "attack": { "frames": "EFE", "frameTime": 0.25, "loop": false },
               "pain": { "frames": "G", "frameTime": 0.2, "loop": false },
               "death": { "frames": "HIJKL", "frameTime": 0.15, "loop": false }
             }
           },
           { "type": "Collider", "size": [0.8, 1.75, 0.8], "offset": [0, 0.875, 0] },
-          { "type": "Health", "health": 30, "removeOnDeath": true }
+          { "type": "Health", "health": 30 },
+          { "type": "Brain", "kind": "fsm" },
+          {
+            "type": "Enemy", "moveSpeed": 2, "turnSpeed": 180, "sightRange": 20, "memory": 8, "painChance": 0.75,
+            "attackRange": 15, "attackCooldown": 1.6, "attackDelay": 0.25, "damage": 8, "spread": 3
+          }
         ]
       },
       "imp": {
-        // Faces down the map. For now it only stands there and walks on the spot
+        // Throws fireballs, which can be dodged. Faces down the map
         "name": "imp",
         "rotation": [0, 180, 0],
         "components": [
           {
             "type": "Sprite Renderer", "atlas": "troo", "material": "troo", "pixelSize": 0.03125,
-            "animation": "walk",
+            "animation": "idle",
             "animations": {
+              "idle": { "frames": "AB", "frameTime": 0.5 },
               "walk": { "frames": "ABCD", "frameTime": 0.2 },
               "attack": { "frames": "EFG", "frameTime": 0.2, "loop": false },
               "pain": { "frames": "H", "frameTime": 0.2, "loop": false },
@@ -473,7 +480,28 @@
             }
           },
           { "type": "Collider", "size": [0.8, 1.75, 0.8], "offset": [0, 0.875, 0] },
-          { "type": "Health", "health": 60, "removeOnDeath": true }
+          { "type": "Health", "health": 60 },
+          { "type": "Brain", "kind": "fsm" },
+          {
+            "type": "Enemy", "moveSpeed": 2.5, "turnSpeed": 180, "sightRange": 20, "memory": 8, "painChance": 0.6,
+            "attackRange": 18, "attackCooldown": 2, "attackDelay": 0.4, "projectile": "fireball"
+          }
+        ]
+      },
+      "fireball": {
+        // Thrown by the imp: it flies, lights up the walls it passes, and explodes
+        "name": "fireball",
+        "components": [
+          {
+            "type": "Sprite Renderer", "atlas": "bal1", "material": "bal1", "pixelSize": 0.03125, "standing": false,
+            "animation": "fly",
+            "animations": {
+              "fly": { "frames": "AB", "frameTime": 0.12 },
+              "explode": { "frames": "CDE", "frameTime": 0.12, "loop": false }
+            }
+          },
+          { "type": "Light", "lightType": "point", "color": [1, 0.45, 0.15], "intensity": 3, "attenuation": [1, 0.35, 0.44] },
+          { "type": "Projectile", "speed": 9, "damage": 12, "lifetime": 5 }
         ]
       },
       "exit": {

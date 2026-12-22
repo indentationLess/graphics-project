@@ -167,7 +167,7 @@ void ForwardRenderer::draw_sprite(const SpriteRendererComponent* sprite, const g
     //    the floor, where the depth test would cut off the feet: move those up to stand on it.
     glm::vec2 low = -view->origin * sprite->pixel_size;
     glm::vec2 high = low + view->size * sprite->pixel_size;
-    if(low.y < 0.0f) {
+    if(sprite->standing && low.y < 0.0f) {
         high.y -= low.y;
         low.y = 0.0f;
     }
@@ -207,13 +207,7 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
         if(!camera) camera = entity->get_component<CameraComponent>();
 
         LightComponent* light = entity->get_component<LightComponent>();
-        if(light && light->enabled) {
-            if((int)lights.size() < MAX_LIGHTS) lights.push_back(light);
-            else if(!warned_too_many_lights) {
-                printf("More than %d lights: the extra lights are ignored\n", MAX_LIGHTS);
-                warned_too_many_lights = true;
-            }
-        }
+        if(light && light->enabled) lights.push_back(light);
 
         SpriteRendererComponent* sprite = entity->get_component<SpriteRendererComponent>();
         if(sprite) sprites.push_back(sprite);
@@ -242,6 +236,19 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
                   float second_depth = glm::dot(second.center - camera_position, camera_forward);
                   return first_depth > second_depth; // farther first
               });
+
+    // The shader takes at most MAX_LIGHTS lights: keep the ones nearest to the camera.
+    // A directional light is everywhere, so it always comes first.
+    if((int)lights.size() > MAX_LIGHTS) {
+        auto get_distance = [&](const LightComponent* light) {
+            if(light->light_type == LightComponent::LightType::DIRECTIONAL) return 0.0f;
+            return glm::distance(light->get_world_position(), camera_position);
+        };
+        std::sort(lights.begin(), lights.end(), [&](const LightComponent* first, const LightComponent* second) {
+            return get_distance(first) < get_distance(second);
+        });
+        lights.resize(MAX_LIGHTS);
+    }
 
     glm::mat4 VP = camera->get_view_projection_matrix(glm::vec2(framebuffer_size));
 
@@ -319,7 +326,6 @@ void ForwardRenderer::destroy() {
     sky_ambient = ground_ambient = glm::vec3(0.0f);
     lights.clear();
     programs_with_lights.clear();
-    warned_too_many_lights = false;
     sky_mesh = nullptr;
     sky_material = nullptr;
     sky_cylindrical = false;

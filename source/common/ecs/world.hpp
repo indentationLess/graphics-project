@@ -54,6 +54,10 @@ struct World {
     // A prefab can be based on another prefab in the same way.
     nlohmann::json expand_prefab(const nlohmann::json& entity_data) const;
 
+    // Creates an entity from a prefab while the game runs (a thrown fireball) and returns it, or
+    // nullptr if there is no such prefab. Adds to `entities`: don't call it while looping over them.
+    Entity* spawn_prefab(const std::string& name);
+
     // Deletes every entity (and their components)
     void clear() {
         for(Entity* entity : entities) delete entity;

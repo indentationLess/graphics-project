@@ -48,6 +48,7 @@
   "actors": {
     "POSS": { "class": "flesh" },
     "TROO": { "class": "flesh" },
+    "BAL1": { "class": "flesh", "emissive": { "min_value": 0.3 } },
     "SHOT": { "class": "metal" },
     "PISF": { "class": "panel", "emissive": { "min_value": 0.5 } },
     "CLIP": { "class": "metal" },

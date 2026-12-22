@@ -108,6 +108,11 @@
     "troo_roughness": "freedoom/sprites/troo_roughness.png",
     "troo_specular": "freedoom/sprites/troo_specular.png",
     "troo_ao": "freedoom/sprites/troo_ao.png",
+    "bal1_albedo": "freedoom/sprites/bal1_albedo.png",
+    "bal1_roughness": "freedoom/sprites/bal1_roughness.png",
+    "bal1_specular": "freedoom/sprites/bal1_specular.png",
+    "bal1_ao": "freedoom/sprites/bal1_ao.png",
+    "bal1_emissive": "freedoom/sprites/bal1_emissive.png",
     "shot_albedo": "freedoom/sprites/shot_albedo.png",
     "shot_roughness": "freedoom/sprites/shot_roughness.png",
     "shot_specular": "freedoom/sprites/shot_specular.png",
@@ -148,6 +153,7 @@
   "sprites": {
     "poss": "freedoom/sprites/poss.json",
     "troo": "freedoom/sprites/troo.json",
+    "bal1": "freedoom/sprites/bal1.json",
     "clip": "freedoom/sprites/clip.json"
   },
   "materials": {
@@ -539,6 +545,25 @@
       "specular": "troo_specular",
       "roughness": "troo_roughness",
       "ambientOcclusion": "troo_ao",
+      "alphaThreshold": 0.5,
+      "pipelineState": {
+        "faceCulling": {
+          "enabled": false
+        },
+        "depthTesting": {
+          "enabled": true
+        }
+      }
+    },
+    "bal1": {
+      "type": "lit",
+      "shader": "sprite",
+      "sampler": "pixel",
+      "albedo": "bal1_albedo",
+      "specular": "bal1_specular",
+      "roughness": "bal1_roughness",
+      "ambientOcclusion": "bal1_ao",
+      "emissive": "bal1_emissive",
       "alphaThreshold": 0.5,
       "pipelineState": {
         "faceCulling": {

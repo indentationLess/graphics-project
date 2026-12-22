@@ -15,7 +15,7 @@ struct TriggerEvent {
     Entity* other;
 };
 
-// Moves the bodies that have a velocity (for now: the player) and stops them at static
+// Moves the bodies that have a velocity (the player and the enemies) and stops them at static
 // and kinematic colliders and at each other. Runs after the controllers, which only choose the velocity, and after
 // the systems that move kinematic colliders (doors).
 struct CollisionSystem {
@@ -42,18 +42,22 @@ private:
     // A box that covers several cells is stored in each of them.
     static constexpr float CELL_SIZE = 2.0f;
     std::unordered_map<uint64_t, std::vector<AABB>> grid;
-    // Everything else that blocks the body being moved now: kinematic colliders (doors) and the other
-    // bodies (enemies). They move, so they are not in the grid but read again for every body.
-    // There are only a few, so the body simply tests all of them.
-    std::vector<AABB> moving_boxes;
-    void find_moving_boxes(World* world, const Entity* body);
+    // Everything else that blocks a body: kinematic colliders (doors) and the other bodies (the player
+    // and the enemies). They move, so they are not in the grid but read again every frame.
+    // There are only a few, so every body simply tests all of them, except itself.
+    struct MovingBox {
+        const Entity* entity;
+        AABB box;
+    };
+    std::vector<MovingBox> moving_boxes;
+    void find_moving_boxes(World* world);
 
     // Moves the body by velocity * delta_time, one axis at a time, zeroing the velocity on every
     // axis that was blocked. Returns true if it landed on something.
     bool move_body(Entity* body, const ColliderComponent* collider, glm::vec3& velocity, float delta_time);
     // How much of `distance` (signed) the box can move along one axis (0 = X, 1 = Y, 2 = Z)
     // before it touches a static or moving box
-    float limit_distance(const AABB& box, int axis, float distance) const;
+    float limit_distance(const Entity* body, const AABB& box, int axis, float distance) const;
     void find_trigger_events(World* world);
 };
 
@@ -69,3 +73,17 @@ struct RaycastHit {
 // one that is shooting). `direction` doesn't have to be normalized.
 RaycastHit raycast(World* world, glm::vec3 origin, glm::vec3 direction, float max_distance,
                    const Entity* ignore = nullptr);
+
+// The same in two steps, for systems that cast many rays in a frame (the enemies): collecting the
+// colliders takes much longer than testing them, so do that once. The list is a copy: it doesn't
+// follow colliders that move or are deleted, so make a new one every frame.
+struct RayTarget {
+    Entity* entity;
+    AABB box;
+    bool is_sphere;
+    glm::vec3 center; // spheres only
+    float radius;     // spheres only
+};
+std::vector<RayTarget> find_ray_targets(World* world);
+RaycastHit raycast(const std::vector<RayTarget>& targets, glm::vec3 origin, glm::vec3 direction,
+                   float max_distance, const Entity* ignore = nullptr);

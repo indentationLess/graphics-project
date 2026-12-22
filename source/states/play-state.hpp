@@ -4,27 +4,31 @@
 #include "../common/ecs/world.hpp"
 #include "../common/systems/collision.hpp"
 #include "../common/systems/door.hpp"
+#include "../common/systems/enemy-ai.hpp"
 #include "../common/systems/forward-renderer.hpp"
 #include "../common/systems/free-camera-controller.hpp"
 #include "../common/systems/game-logic.hpp"
 #include "../common/systems/movement.hpp"
 #include "../common/systems/player-controller.hpp"
+#include "../common/systems/projectile.hpp"
 #include "../common/systems/sprite-animation.hpp"
 #include "../common/systems/weapon.hpp"
 
 // The state that runs a scene: loads the config's "scene" (assets, prefabs, world, level, renderer), then every
-// frame runs the systems in order: player and free camera controllers,
-// movement, doors, collision, game logic, weapon, sprite animation, renderer. A scene uses one controller or the other: a "Player" entity or a
-// "Free Camera Controller" on the camera.
+// frame runs the systems in order: player and free camera controllers, movement, enemies, doors, collision,
+// game logic, projectiles, weapon, sprite animation, renderer. A scene uses one controller or the other:
+// a "Player" entity or a "Free Camera Controller" on the camera.
 struct PlayState : public State {
     World world;
     ForwardRenderer renderer;
     PlayerControllerSystem player_controller;
     FreeCameraControllerSystem camera_controller;
     MovementSystem movement_system;
+    EnemyAISystem enemy_ai_system;
     DoorSystem door_system;
     CollisionSystem collision_system;
     GameLogicSystem game_logic_system;
+    ProjectileSystem projectile_system;
     WeaponSystem weapon_system;
     SpriteAnimationSystem sprite_animation_system;
 

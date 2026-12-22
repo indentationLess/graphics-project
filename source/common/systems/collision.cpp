@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 
+#include "../components/enemy.hpp"
 #include "../components/player.hpp"
 
 // Positions are rounded, so a body resting against a wall may be a hair inside it.
@@ -38,23 +39,28 @@ void CollisionSystem::build_grid(World* world) {
 void CollisionSystem::update(World* world, float delta_time) {
     // delta_time is 0 right after loading: nothing moves, and on_ground must not change
     if(delta_time > 0.0f) {
+        find_moving_boxes(world);
         for(Entity* entity : world->entities) {
             PlayerComponent* player = entity->get_component<PlayerComponent>();
-            if(!player) continue;
-            find_moving_boxes(world, entity);
-            player->on_ground = move_body(entity, entity->get_component<ColliderComponent>(),
-                                          player->velocity, delta_time);
+            EnemyComponent* enemy = entity->get_component<EnemyComponent>();
+            if(enemy && enemy->action == EnemyComponent::Action::DEAD) continue; // a corpse stays where it is
+            if(!player && !enemy) continue;
+            bool on_ground = move_body(entity, entity->get_component<ColliderComponent>(),
+                                       player ? player->velocity : enemy->velocity, delta_time);
+            if(player) player->on_ground = on_ground;
+            for(MovingBox& moving : moving_boxes) // the next bodies must see where this one is now
+                if(moving.entity == entity) moving.box = entity->get_component<ColliderComponent>()->get_world_box();
         }
     }
     find_trigger_events(world);
 }
 
-void CollisionSystem::find_moving_boxes(World* world, const Entity* body) {
+void CollisionSystem::find_moving_boxes(World* world) {
     moving_boxes.clear();
     for(Entity* entity : world->entities) {
         ColliderComponent* collider = entity->get_component<ColliderComponent>();
-        if(!collider || collider->is_trigger || entity == body) continue;
-        if(collider->is_kinematic || collider->is_body()) moving_boxes.push_back(collider->get_world_box());
+        if(!collider || collider->is_trigger) continue;
+        if(collider->is_kinematic || collider->is_body()) moving_boxes.push_back({entity, collider->get_world_box()});
     }
 }
 
@@ -72,7 +78,7 @@ bool CollisionSystem::move_body(Entity* body, const ColliderComponent* collider,
     for(int axis : axes) {
         float distance = velocity[axis] * delta_time;
         if(distance == 0.0f) continue;
-        float allowed = limit_distance(collider->get_world_box(), axis, distance);
+        float allowed = limit_distance(body, collider->get_world_box(), axis, distance);
         body->position[axis] += allowed;
         if(allowed != distance) {
             if(axis == 1 && velocity.y < 0.0f) on_ground = true; // stopped while falling
@@ -99,7 +105,7 @@ static void stop_at_wall(const AABB& box, const AABB& wall, int axis, float& all
     }
 }
 
-float CollisionSystem::limit_distance(const AABB& box, int axis, float distance) const {
+float CollisionSystem::limit_distance(const Entity* body, const AABB& box, int axis, float distance) const {
     // The space the box passes through: the box, stretched by the movement
     AABB swept = box;
     if(distance > 0.0f) swept.max[axis] += distance;
@@ -113,7 +119,8 @@ float CollisionSystem::limit_distance(const AABB& box, int axis, float distance)
             for(const AABB& wall : cell->second) stop_at_wall(box, wall, axis, allowed);
         }
     }
-    for(const AABB& wall : moving_boxes) stop_at_wall(box, wall, axis, allowed);
+    for(const MovingBox& moving : moving_boxes)
+        if(moving.entity != body) stop_at_wall(box, moving.box, axis, allowed);
     return allowed;
 }
 
@@ -188,25 +195,41 @@ static bool ray_hits_sphere(glm::vec3 origin, glm::vec3 direction, glm::vec3 cen
     return true;
 }
 
-RaycastHit raycast(World* world, glm::vec3 origin, glm::vec3 direction, float max_distance, const Entity* ignore) {
+std::vector<RayTarget> find_ray_targets(World* world) {
+    std::vector<RayTarget> targets;
+    for(Entity* entity : world->entities) {
+        ColliderComponent* collider = entity->get_component<ColliderComponent>();
+        if(!collider || collider->is_trigger) continue;
+        RayTarget target;
+        target.entity = entity;
+        target.box = collider->get_world_box();
+        target.is_sphere = collider->shape == ColliderComponent::Shape::SPHERE;
+        target.center = collider->get_center();
+        target.radius = collider->radius;
+        targets.push_back(target);
+    }
+    return targets;
+}
+
+RaycastHit raycast(const std::vector<RayTarget>& targets, glm::vec3 origin, glm::vec3 direction, float max_distance, const Entity* ignore) {
     RaycastHit nearest;
     if(glm::length(direction) == 0.0f) return nearest;
     direction = glm::normalize(direction);
 
-    for(Entity* entity : world->entities) {
-        if(entity == ignore) continue;
-        ColliderComponent* collider = entity->get_component<ColliderComponent>();
-        if(!collider || collider->is_trigger) continue;
-
+    for(const RayTarget& target : targets) {
+        if(target.entity == ignore) continue;
         float distance;
-        bool hit = (collider->shape == ColliderComponent::Shape::SPHERE)
-                       ? ray_hits_sphere(origin, direction, collider->get_center(), collider->radius, distance)
-                       : ray_hits_box(origin, direction, collider->get_world_box(), distance);
+        bool hit = target.is_sphere ? ray_hits_sphere(origin, direction, target.center, target.radius, distance)
+                                    : ray_hits_box(origin, direction, target.box, distance);
         if(!hit || distance > max_distance) continue;
         if(nearest.entity && distance >= nearest.distance) continue;
-        nearest.entity = entity;
+        nearest.entity = target.entity;
         nearest.distance = distance;
         nearest.point = origin + direction * distance;
     }
     return nearest;
+}
+
+RaycastHit raycast(World* world, glm::vec3 origin, glm::vec3 direction, float max_distance, const Entity* ignore) {
+    return raycast(find_ray_targets(world), origin, direction, max_distance, ignore);
 }

@@ -69,3 +69,13 @@ void World::deserialize(const nlohmann::json& data, Entity* parent) {
             deserialize(entity_data["children"], entity);
     }
 }
+
+Entity* World::spawn_prefab(const std::string& name) {
+    if(!prefabs.contains(name)) {
+        printf("Prefab \"%s\" was not found\n", name.c_str());
+        return nullptr;
+    }
+    size_t index = entities.size(); // where the new entity goes; its children come after it
+    deserialize(nlohmann::json::array({{{"prefab", name}}}));
+    return entities[index];
+}

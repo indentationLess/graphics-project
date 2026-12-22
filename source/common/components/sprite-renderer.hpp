@@ -21,13 +21,14 @@ struct SpriteAnimation {
 //
 // Scene file:
 //   { "type": "Sprite Renderer", "atlas": "poss", "material": "poss", "pixelSize": 0.03125,
-//     "animation": "walk",
+//     "animation": "walk", "standing": true,
 //     "animations": { "walk": { "frames": "ABCD", "frameTime": 0.15 },
 //                     "death": { "frames": "HIJKL", "frameTime": 0.12, "loop": false } } }
 struct SpriteRendererComponent : public Component {
     SpriteAtlas* atlas = nullptr;
     Material* material = nullptr; // a lit material whose shader is the "sprite" one
     float pixel_size = 1.0f / 32.0f; // world units per pixel
+    bool standing = true; // lift pictures that reach below the origin onto the floor; false for flying things
     std::map<std::string, SpriteAnimation> animations;
 
     // State: the animation being played, and how long ago it started (kept by the SpriteAnimationSystem)
@@ -67,6 +68,7 @@ struct SpriteRendererComponent : public Component {
         if(data.contains("atlas")) atlas = AssetLoader<SpriteAtlas>::get(data["atlas"].get<std::string>());
         if(data.contains("material")) material = AssetLoader<Material>::get(data["material"].get<std::string>());
         pixel_size = data.value("pixelSize", pixel_size);
+        standing = data.value("standing", standing);
         if(data.contains("animations")) {
             for(auto& [name, entry] : data["animations"].items()) {
                 SpriteAnimation& target = animations[name];

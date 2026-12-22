@@ -60,7 +60,6 @@ struct ForwardRenderer {
     // inside its program until it is changed, so the lights are sent once per frame per shader,
     // not once per object.
     std::vector<GLuint> programs_with_lights;
-    bool warned_too_many_lights = false; // print the "too many lights" message only once
 
     // Sky (assets owned by the AssetLoaders)
     Mesh* sky_mesh = nullptr;
