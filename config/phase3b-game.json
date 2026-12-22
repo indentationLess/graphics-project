@@ -28,7 +28,10 @@
       },
       "meshes": {
         "cube": "models/cube.obj",
-        "sphere": "models/sphere.obj"
+        "sphere": "models/sphere.obj",
+        // Freedoom sprites made 3D by tools/sprite_to_mesh.py, one unit per pixel
+        "shotgun": "freedoom/models/shot.obj",
+        "muzzle_flash": "freedoom/models/pisf.obj"
       },
       "materials": {
         "sky": {
@@ -121,8 +124,10 @@
             "jumpSpeed": 5,
             "gravity": 15,
             "eyeHeight": 1.6,
-            "mouseSensitivity": 0.002
+            "mouseSensitivity": 0.002,
+            "ammo": { "shells": 20 }
           },
+          { "type": "Health", "health": 100 },
           {
             "type": "Collider",
             "shape": "box",
@@ -135,7 +140,46 @@
           {
             "name": "camera",
             "components": [
-              { "type": "Camera", "fovY": 70, "near": 0.1, "far": 100 }
+              // "near" is small because the gun is very close to the camera
+              { "type": "Camera", "fovY": 70, "near": 0.04, "far": 100 }
+            ],
+            "children": [
+              {
+                // The sprite is a side view pointing right (+X): turned 90 degrees it points
+                // forward. It is small and close, not big and far (which looks the same), so it
+                // doesn't poke into the wall the player is standing at.
+                "name": "shotgun",
+                "position": [0.075, -0.075, -0.2],
+                "rotation": [0, 90, 0],
+                "scale": [0.006, 0.006, 0.006],
+                "components": [
+                  { "type": "Mesh Renderer", "mesh": "shotgun", "material": "shot" },
+                  { "type": "Weapon", "damage": 10, "pellets": 7, "spread": 4, "range": 50, "fireRate": 1.2,
+                    "ammoType": "shells", "muzzle": "muzzle", "flashTime": 0.05,
+                    "recoilDistance": 0.04, "recoilAngle": 10 }
+                ],
+                "children": [
+                  {
+                    // In the gun's own axes, in pixels: at the end of the barrel, facing the camera
+                    "name": "muzzle",
+                    "position": [21, 4, 0],
+                    "rotation": [0, -90, 0],
+                    "scale": [0.6, 0.6, 0.6],
+                    "components": [
+                      { "type": "Mesh Renderer", "mesh": "muzzle_flash", "material": "pisf", "visible": false },
+                      { "type": "Light", "enabled": false, "color": [1, 0.75, 0.4], "intensity": 6, "attenuation": [1, 0.1, 0.06] }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "flashlight",
+                "position": [-0.15, -0.1, 0],
+                "components": [
+                  { "type": "Light", "lightType": "spot", "enabled": false, "color": [1, 0.96, 0.85], "intensity": 2.5,
+                    "attenuation": [1, 0.02, 0.004], "cone": { "inner": 12, "outer": 26 } }
+                ]
+              }
             ]
           }
         ]
@@ -202,7 +246,8 @@
             "material": "crate1",
             "uvScale": [1, 0.5]
           },
-          { "type": "Collider", "size": [1.4, 0.7, 1.4], "static": true }
+          { "type": "Collider", "size": [1.4, 0.7, 1.4], "static": true },
+          { "type": "Health", "health": 150, "removeOnDeath": true }
         ]
       },
       "crate_high": {

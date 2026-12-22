@@ -1,5 +1,5 @@
 {
-  "about": "What we import from Freedoom. Read by tools/import_freedoom.py and tools/make_pbr_maps.py: edit, then run both.",
+  "about": "What we import from Freedoom. Read by tools/import_freedoom.py, make_pbr_maps.py and sprite_to_mesh.py: edit, then run them in that order.",
 
   "classes": {
     "metal":    { "roughness": 0.45, "specular": 0.70 },
@@ -48,12 +48,18 @@
   "actors": {
     "POSS": { "class": "flesh" },
     "TROO": { "class": "flesh" },
+    "SHOT": { "class": "metal" },
+    "PISF": { "class": "panel", "emissive": { "min_value": 0.5 } },
     "CLIP": { "class": "metal" },
     "SHEL": { "class": "metal" },
     "STIM": { "class": "panel" },
     "MEDI": { "class": "panel" },
     "ARM1": { "class": "metal" },
     "RKEY": { "class": "panel", "emissive": { "min_value": 0.6, "min_saturation": 0.6 } }
+  },
+  "meshes": {
+    "SHOT": { "frame": "A", "depth": 5 },
+    "PISF": { "frame": "A", "depth": 1 }
   },
   "graphics": [
     "STTNUM0", "STTNUM1", "STTNUM2", "STTNUM3", "STTNUM4", "STTNUM5", "STTNUM6", "STTNUM7", "STTNUM8", "STTNUM9",

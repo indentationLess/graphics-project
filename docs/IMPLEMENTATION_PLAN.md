@@ -351,7 +351,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 
 **Step 6: Weapon and flashlight**
 
-- `tools/sprite_to_mesh.py` (3D) turns the pistol/shotgun sprite into an OBJ; the gun is a child of the camera.
+- `tools/sprite_to_mesh.py` (3D) turns the side view of the gun (the `SHOT` pickup sprite; the first-person sprites are seen from behind and would extrude into a flat cut-out) into an OBJ; the gun is a child of the camera.
 - **WeaponComponent** `{damage, fire_rate, ammo_type, range, spread, muzzle_light}` + **WeaponSystem**: left click fires if the cooldown and ammo allow, then `raycast` from the camera picks the nearest hit; a target with a `HealthComponent` takes damage.
 - **Muzzle flash:** a point light child of the gun, switched on for ~50 ms per shot (a light's `intensity` set to 0 when off). **Recoil:** the gun's local position/rotation kicks back and eases home.
 - **Flashlight:** a spot light child of the camera, toggled with F.

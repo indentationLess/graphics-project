@@ -158,7 +158,7 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
         if(!camera) camera = entity->get_component<CameraComponent>();
 
         LightComponent* light = entity->get_component<LightComponent>();
-        if(light) {
+        if(light && light->enabled) {
             if((int)lights.size() < MAX_LIGHTS) lights.push_back(light);
             else if(!warned_too_many_lights) {
                 printf("More than %d lights: the extra lights are ignored\n", MAX_LIGHTS);
@@ -167,7 +167,7 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
         }
 
         MeshRendererComponent* renderer = entity->get_component<MeshRendererComponent>();
-        if(!renderer || !renderer->mesh || !renderer->material) continue; // group nodes are not drawn
+        if(!renderer || !renderer->visible || !renderer->mesh || !renderer->material) continue; // group nodes are not drawn
         RenderCommand command;
         command.local_to_world = entity->get_model_matrix();
         command.center = glm::vec3(command.local_to_world * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));

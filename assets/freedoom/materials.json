@@ -108,6 +108,15 @@
     "troo_roughness": "freedoom/sprites/troo_roughness.png",
     "troo_specular": "freedoom/sprites/troo_specular.png",
     "troo_ao": "freedoom/sprites/troo_ao.png",
+    "shot_albedo": "freedoom/sprites/shot_albedo.png",
+    "shot_roughness": "freedoom/sprites/shot_roughness.png",
+    "shot_specular": "freedoom/sprites/shot_specular.png",
+    "shot_ao": "freedoom/sprites/shot_ao.png",
+    "pisf_albedo": "freedoom/sprites/pisf_albedo.png",
+    "pisf_roughness": "freedoom/sprites/pisf_roughness.png",
+    "pisf_specular": "freedoom/sprites/pisf_specular.png",
+    "pisf_ao": "freedoom/sprites/pisf_ao.png",
+    "pisf_emissive": "freedoom/sprites/pisf_emissive.png",
     "clip_albedo": "freedoom/sprites/clip_albedo.png",
     "clip_roughness": "freedoom/sprites/clip_roughness.png",
     "clip_specular": "freedoom/sprites/clip_specular.png",
@@ -525,6 +534,43 @@
       "specular": "troo_specular",
       "roughness": "troo_roughness",
       "ambientOcclusion": "troo_ao",
+      "alphaThreshold": 0.5,
+      "pipelineState": {
+        "faceCulling": {
+          "enabled": false
+        },
+        "depthTesting": {
+          "enabled": true
+        }
+      }
+    },
+    "shot": {
+      "type": "lit",
+      "shader": "lit",
+      "sampler": "pixel",
+      "albedo": "shot_albedo",
+      "specular": "shot_specular",
+      "roughness": "shot_roughness",
+      "ambientOcclusion": "shot_ao",
+      "alphaThreshold": 0.5,
+      "pipelineState": {
+        "faceCulling": {
+          "enabled": false
+        },
+        "depthTesting": {
+          "enabled": true
+        }
+      }
+    },
+    "pisf": {
+      "type": "lit",
+      "shader": "lit",
+      "sampler": "pixel",
+      "albedo": "pisf_albedo",
+      "specular": "pisf_specular",
+      "roughness": "pisf_roughness",
+      "ambientOcclusion": "pisf_ao",
+      "emissive": "pisf_emissive",
       "alphaThreshold": 0.5,
       "pipelineState": {
         "faceCulling": {

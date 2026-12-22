@@ -22,6 +22,7 @@ struct LightComponent : public Component {
     enum class LightType { DIRECTIONAL, POINT, SPOT };
 
     LightType light_type = LightType::POINT;
+    bool enabled = true; // false = switched off: it lights nothing and doesn't count toward MAX_LIGHTS
     glm::vec3 color = glm::vec3(1.0f); // the light's color, multiplied by its intensity
     float intensity = 1.0f;
     // How the light fades with distance d (point and spot only): 1 / (constant + linear*d + quadratic*d^2)
@@ -53,6 +54,7 @@ struct LightComponent : public Component {
         else if(type == "point") light_type = LightType::POINT;
         else printf("Unknown lightType \"%s\", using \"point\"\n", type.c_str());
 
+        enabled = data.value("enabled", enabled);
         color = read_vec3(data, "color", color);
         intensity = data.value("intensity", intensity);
         attenuation = read_vec3(data, "attenuation", attenuation);

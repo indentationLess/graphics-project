@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -14,7 +15,8 @@
 // The entity must be a root (no parent), and needs a Collider or it falls through the floor.
 //
 // Scene file: { "type": "Player", "moveSpeed": 4, "runSpeed": 7, "jumpSpeed": 5, "gravity": 15,
-//               "eyeHeight": 1.6, "mouseSensitivity": 0.002, "keys": ["red"] }
+//               "eyeHeight": 1.6, "mouseSensitivity": 0.002, "keys": ["red"],
+//               "ammo": { "shells": 20 } }
 struct PlayerComponent : public Component {
     float move_speed = 4.0f;          // units per second
     float run_speed = 7.0f;           // units per second while Shift is held
@@ -24,6 +26,7 @@ struct PlayerComponent : public Component {
     float mouse_sensitivity = 0.002f; // radians of turn per pixel of mouse movement
 
     std::vector<std::string> keys; // the keycards the player holds (in the file: the ones to start with)
+    std::unordered_map<std::string, int> ammo; // how many shots of each ammo type are left
 
     // State, changed every frame (not read from the file)
     glm::vec3 velocity = glm::vec3(0.0f); // units per second, in world space
@@ -42,5 +45,6 @@ struct PlayerComponent : public Component {
         eye_height = data.value("eyeHeight", eye_height);
         mouse_sensitivity = data.value("mouseSensitivity", mouse_sensitivity);
         keys = data.value("keys", keys);
+        ammo = data.value("ammo", ammo);
     }
 };

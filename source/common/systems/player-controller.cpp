@@ -4,6 +4,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "../components/camera.hpp"
+#include "../components/light.hpp"
 
 void PlayerControllerSystem::update(World* world, float delta_time) {
     // Find the player's body, then the camera that is its child
@@ -29,7 +30,16 @@ void PlayerControllerSystem::update(World* world, float delta_time) {
     application->mouse.lock(application->window); // does nothing if it is already locked
 
     look(body, camera, player);
+    if(camera && application->keyboard.just_pressed(GLFW_KEY_F)) toggle_flashlight(world, camera);
     update_velocity(body, player, delta_time);
+}
+
+void PlayerControllerSystem::toggle_flashlight(World* world, const Entity* camera) {
+    for(Entity* entity : world->entities) {
+        if(entity->parent != camera) continue;
+        LightComponent* light = entity->get_component<LightComponent>();
+        if(light && light->light_type == LightComponent::LightType::SPOT) light->enabled = !light->enabled;
+    }
 }
 
 void PlayerControllerSystem::look(Entity* body, Entity* camera, const PlayerComponent* player) {

@@ -3,7 +3,8 @@
 // Usage: game [config.json]   (defaults to config/phase2-test.json; format: docs/SCENE_FORMAT.md)
 // Controls: F5 reloads the config file (saving it also reloads), ESC quits,
 //           P prints what the center of the screen points at (debug).
-//   Player scenes:      the mouse looks around, WASD to walk, Shift to run, Space to jump, E to use (locked doors).
+//   Player scenes:      the mouse looks around, WASD to walk, Shift to run, Space to jump, E to use (locked doors),
+//                       left mouse button to shoot, F for the flashlight.
 //   Free camera scenes: hold the LEFT mouse button to look around, WASD to move, Q/E up/down, Shift to run.
 
 #include "common/application.hpp"

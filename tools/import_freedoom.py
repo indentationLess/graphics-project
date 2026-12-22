@@ -8,11 +8,12 @@
 
 Everything is converted from Doom's 256-color palette to RGBA. The outputs are committed, so only
 someone changing the manifest runs this. It deletes the old outputs (including the generated maps
-of make_pbr_maps.py), so always run both, from the project root (needs Pillow and NumPy):
+of make_pbr_maps.py), so always run all three, from the project root (needs Pillow and NumPy):
 
   git submodule update --init
   python3 tools/import_freedoom.py
   python3 tools/make_pbr_maps.py
+  python3 tools/sprite_to_mesh.py
 """
 import json
 import re
@@ -193,7 +194,7 @@ def main():
 
     for name in ("COPYING.adoc", "CREDITS"): shutil.copyfile(FREEDOOM / name, OUT / name)
     print(f"Imported {len(manifest['walls'])} walls, {len(manifest['flats'])} flats, {len(manifest['skies'])} skies, "
-          f"{len(manifest['actors'])} actors, {len(manifest['graphics'])} graphics. Now run tools/make_pbr_maps.py")
+          f"{len(manifest['actors'])} actors, {len(manifest['graphics'])} graphics. Now run make_pbr_maps.py and sprite_to_mesh.py")
 
 
 if __name__ == "__main__":

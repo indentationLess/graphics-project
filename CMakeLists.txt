@@ -31,6 +31,7 @@ add_executable(game
    source/common/systems/player-controller.cpp
    source/common/systems/collision.cpp
    source/common/systems/door.cpp
+   source/common/systems/weapon.cpp
    source/common/systems/forward-renderer.cpp
    vendor/glad/src/gl.c
 )

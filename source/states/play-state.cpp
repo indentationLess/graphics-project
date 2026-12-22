@@ -4,6 +4,7 @@
 
 #include "../common/asset-loader.hpp"
 #include "../common/components/camera.hpp"
+#include "../common/components/health.hpp"
 #include "../common/components/player.hpp"
 #include "../common/level-builder.hpp"
 
@@ -42,12 +43,14 @@ void PlayState::on_initialize() {
 
 void PlayState::on_draw(float delta_time) {
     // Systems: the controllers (the player's only chooses a velocity), then everything with a
-    // Movement component and the doors, then collision, which moves the player and stops it at walls
+    // Movement component and the doors, then collision, which moves the player and stops it at walls,
+    // and last the weapon, which shoots from where the camera ended up
     player_controller.update(&world, delta_time);
     camera_controller.update(&world, delta_time);
     movement_system.update(&world, delta_time);
     door_system.update(&world, application->keyboard, delta_time);
     collision_system.update(&world, delta_time);
+    weapon_system.update(&world, application->mouse, delta_time);
     if(application->keyboard.just_pressed(GLFW_KEY_P)) print_debug_info();
 
     glm::ivec2 size = application->get_framebuffer_size();
@@ -68,13 +71,20 @@ void PlayState::print_debug_info() {
     glm::vec3 origin = glm::vec3(M * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
     glm::vec3 direction = glm::vec3(M * glm::vec4(0.0f, 0.0f, -1.0f, 0.0f));
     RaycastHit hit = raycast(&world, origin, direction, 100.0f, find_player_entity(world));
-    if(hit.entity)
+    if(hit.entity) {
         printf("Looking at \"%s\", %.2f away, at (%.2f, %.2f, %.2f)\n", hit.entity->name.c_str(),
                hit.distance, hit.point.x, hit.point.y, hit.point.z);
-    else printf("Looking at nothing\n");
+        if(HealthComponent* health = hit.entity->get_component<HealthComponent>())
+            printf("  it has %g health\n", health->health);
+    } else printf("Looking at nothing\n");
 
     for(const TriggerEvent& event : collision_system.trigger_events)
         printf("\"%s\" is inside the trigger \"%s\"\n", event.other->name.c_str(), event.trigger->name.c_str());
+    if(Entity* player = find_player_entity(world)) {
+        if(HealthComponent* health = player->get_component<HealthComponent>())
+            printf("Health %g, armor %g\n", health->health, health->armor);
+        for(auto& [type, count] : player->get_component<PlayerComponent>()->ammo) printf("%s: %d\n", type.c_str(), count);
+    }
     fflush(stdout); // show it now, even when the output goes to a file
 }
 
