@@ -37,7 +37,9 @@ The file is JSON. `//` and `/* */` comments are allowed. If the file has a synta
 
 ## `scene.assets`
 
-Every asset has a **name** (its key), and the rest of the file refers to it by that name. They are loaded in this order: shaders, textures, samplers, meshes, materials. Materials come last because they refer to the others.
+Every asset has a **name** (its key), and the rest of the file refers to it by that name. `"include": ["freedoom/materials.json"]` first reads more assets blocks from files in `assets/`. The scene's own entries win over included ones, down to single settings: `"materials": { "startan3": { "tint": [1, 0, 0, 1] } }` only changes the tint of an included material. `freedoom/materials.json` is generated from `assets/freedoom-manifest.json` (see `tools/make_pbr_maps.py`) and needs the scene to define the `lit` shader.
+
+They are loaded in this order: shaders, textures, samplers, meshes, materials. Materials come last because they refer to the others.
 
 ### `shaders`
 
@@ -154,7 +156,9 @@ Every part is optional.
 
 - **`ambient`**: the light that reaches `lit` materials from everywhere (default black). Surfaces facing up get `sky`, surfaces facing down get `ground`, and the ones in between get a blend of the two. It is multiplied by the material's ambient occlusion map.
 - **Lights**: every `"Light"` component in the world lights every `lit` material, up to 16 lights; more than that prints a message, and the extra lights are ignored.
-- **`sky`**: a mesh and a material, drawn around the camera after the opaque objects. The material should use the `sky` shader, depth function `GL_LEQUAL` and `culledFace: "GL_FRONT"` (the camera is inside the sphere). Its texture is an equirectangular image (u around the horizon, v from straight down to straight up).
+- **`sky`**: a mesh and a material, drawn around the camera after the opaque objects. The material should use the `sky` shader, depth function `GL_LEQUAL` and `culledFace: "GL_FRONT"` (the camera is inside the sphere). `mapping` says how its texture is wrapped:
+  - `"equirectangular"` (default): the image covers every direction (u around the horizon, v from straight down to straight up).
+  - `"cylindrical"`: the image is a strip around the horizon, like Doom's skies, fading into a flat color above and below. `repeats` (4) is how many times it goes around, `horizon` (0.22) is how high up in the image the horizon is (0 = bottom, 1 = top).
 - **`postprocess`**: a shader whose vertex shader is `shaders/postprocess/fullscreen.vert`. The scene is drawn into an offscreen image, and this shader copies it to the window, reading it as `uniform sampler2D tex`. `uniforms` sets float uniforms of that shader. Available effects:
   - `postprocess/vignette.frag` (`strength`, `radius`)
   - `postprocess/chromatic-aberration.frag` (`strength`)
@@ -189,7 +193,7 @@ An array of entities. Each entity's transform is **relative to its parent**, and
 
 | `type` | Keys | Meaning |
 |---|---|---|
-| `"Mesh Renderer"` | `mesh`, `material` (names) | draws the entity |
+| `"Mesh Renderer"` | `mesh`, `material` (names), `uvScale` ([1, 1]) | draws the entity. `uvScale` repeats the textures over the mesh, e.g. `[3, 1]` for a wall three textures wide (`lit` materials only) |
 | `"Camera"` | `cameraType` (`"perspective"` / `"orthographic"`), `fovY` (degrees, default 60), `orthographicHeight` (default 10), `near` (0.1), `far` (100) | the first camera in the world is the one the renderer uses. It looks down the entity's -Z axis, with +Y up |
 | `"Free Camera Controller"` | `mouseSensitivity` (0.01 radians per pixel), `normalMovementSpeed` (1), `runMovementSpeed` (5) | hold the left mouse button to look; WASD move, Q/E up/down, Shift runs |
 | `"Player"` | `moveSpeed` (4), `runSpeed` (7), `jumpSpeed` (5), `gravity` (15), `eyeHeight` (1.6), `mouseSensitivity` (0.002 radians per pixel) | the player's body, with its origin at the feet. Give it a child with a `"Camera"`, which is placed at `eyeHeight`. The mouse looks (the cursor is locked), WASD walk, Shift runs, Space jumps. The body's Y rotation is the starting heading, the camera's X rotation the starting tilt. Use this or the free camera in a scene, not both. The entity must be a root and needs a `"Collider"` |

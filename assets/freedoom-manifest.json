@@ -1,0 +1,62 @@
+{
+  "about": "What we import from Freedoom. Read by tools/import_freedoom.py and tools/make_pbr_maps.py: edit, then run both.",
+
+  "classes": {
+    "metal":    { "roughness": 0.45, "specular": 0.70 },
+    "tech":     { "roughness": 0.45, "specular": 0.50 },
+    "panel":    { "roughness": 0.55, "specular": 0.35 },
+    "concrete": { "roughness": 0.85, "specular": 0.15 },
+    "brick":    { "roughness": 0.90, "specular": 0.10 },
+    "rock":     { "roughness": 0.85, "specular": 0.15 },
+    "wood":     { "roughness": 0.75, "specular": 0.15 },
+    "flesh":    { "roughness": 0.65, "specular": 0.20 }
+  },
+  "class_prefixes": {
+    "BRICK": "brick", "STONE": "rock", "METAL": "metal", "SUPPORT": "metal", "SHAWN": "metal",
+    "BROWN": "metal", "DOOR": "metal", "BIGDOOR": "metal", "LITE": "metal", "COMP": "tech", "TEKWALL": "tech",
+    "EXIT": "tech", "STARTAN": "panel", "CRATE": "wood", "CEMENT": "concrete",
+    "FLOOR4": "rock", "FLOOR7": "rock", "FLAT5": "concrete", "FLAT20": "metal", "CEIL": "concrete", "TLITE": "concrete"
+  },
+
+  "walls": {
+    "STARTAN3": {},
+    "BROWN1": {},
+    "STONE2": {},
+    "BRICK7": {},
+    "SUPPORT2": {},
+    "SHAWN2": {},
+    "TEKWALL1": {},
+    "COMPTALL": { "emissive": { "min_value": 0.35, "min_saturation": 0.7, "hue": [200, 260] } },
+    "BIGDOOR2": {},
+    "DOORRED": { "emissive": { "min_value": 0.4, "min_saturation": 0.7 } },
+    "CRATE1": {},
+    "CRATE2": { "class": "metal" },
+    "EXITSIGN": { "emissive": { "min_value": 0.4, "min_saturation": 0.6 } },
+    "LITE3": { "emissive": { "min_value": 0.7 } }
+  },
+  "flats": {
+    "FLOOR4_8": {},
+    "FLOOR7_1": {},
+    "FLAT5_4": {},
+    "FLAT20": {},
+    "CEIL3_5": {},
+    "CEIL5_1": {},
+    "TLITE6_1": { "emissive": { "min_value": 0.65 } }
+  },
+  "skies": ["SKY1", "SKY2"],
+
+  "actors": {
+    "POSS": { "class": "flesh" },
+    "TROO": { "class": "flesh" },
+    "CLIP": { "class": "metal" },
+    "SHEL": { "class": "metal" },
+    "STIM": { "class": "panel" },
+    "MEDI": { "class": "panel" },
+    "ARM1": { "class": "metal" },
+    "RKEY": { "class": "panel", "emissive": { "min_value": 0.6, "min_saturation": 0.6 } }
+  },
+  "graphics": [
+    "STTNUM0", "STTNUM1", "STTNUM2", "STTNUM3", "STTNUM4", "STTNUM5", "STTNUM6", "STTNUM7", "STTNUM8", "STTNUM9",
+    "STTPRCNT", "STTMINUS", "STKEYS0", "STKEYS1", "STKEYS2"
+  ]
+}

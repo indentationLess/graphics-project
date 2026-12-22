@@ -326,7 +326,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
 - Pin the submodule to a release tag (`git -C third_party/freedoom checkout v0.13.0`, then commit the pointer). It's `shallow` in `.gitmodules`, so others who init it don't download Freedoom's history. Only someone re-running the import needs it: the outputs are committed.
 - `assets/freedoom-manifest.json`: the first batch is ~10 wall textures, ~5 flats, 1 sky, 1-2 monsters (e.g. `POSS`, `TROO`), the pickups and the HUD digits.
 - `tools/import_freedoom.py` and `tools/make_pbr_maps.py` as described in 3C, writing `assets/freedoom/...` plus a generated materials JSON block.
-- **Sky:** add `"skyMapping": "cylindrical"` to the renderer and the matching branch in `sky.frag` (3C).
+- **Sky:** add `"mapping": "cylindrical"` to the renderer's `"sky"` settings and the matching branch in `sky.frag` (3C).
 - _Checkpoint:_ the room in `config/phase3b-game.json` retextured with Freedoom walls and floors, all 5 maps visible, under a Freedoom sky.
 
 **Step 4: Prefabs and the level builder**
@@ -336,7 +336,7 @@ Each step ends in something runnable, like Phase 2's steps. The order puts the f
   - floor and ceiling entities for every walkable cell, using the floor/ceiling flats;
   - wall cells merged greedily into the largest rectangles (fewer draw calls and colliders), each with a static box collider;
   - spawn markers (`P`, `E`, `K`, `X`, `L`...) instantiate their prefab at the cell center;
-  - the UVs of a merged wall are scaled with its size so the texture keeps its pixel density (an `"uvScale"` material uniform or a generated mesh per wall size).
+  - the UVs of a merged wall are scaled with its size so the texture keeps its pixel density (the `"uvScale"` of its Mesh Renderer, added in Step 3).
 - `"metersPerDoomUnit"` scales `cellSize`, sprites and extruded meshes (3C).
 - _Checkpoint:_ the `"level"` block in `config/phase3b-game.json` builds a small walkable map from its ASCII grid with ceiling lights, and the player collides with its walls.
 
@@ -410,7 +410,7 @@ The checkout is heavy (~60 MB, plus its history), but our repo only stores a poi
 | `patches/`                    | wall pieces                                 | indexed (8-bit palette) PNGs                                                                            |
 | `lumps/textures/textures.cfg` | how patches combine into wall textures      | `NAME width height`, then `* PATCH xoff yoff` lines. Many textures are a single patch, some are several |
 | `flats/`                      | 64x64 floor and ceiling textures            | indexed PNGs                                                                                            |
-| `sprites/`                    | monsters, pickups, projectiles, decorations | indexed PNGs, transparency via a `tRNS` chunk, sprite origin in a custom `grAb` PNG chunk               |
+| `sprites/`                    | monsters, pickups, projectiles, decorations | indexed PNGs, transparency via a `tRNS` chunk, sprite origin in `buildcfg.txt` (only some PNGs also have it in a `grAb` chunk)               |
 | `graphics/`                   | HUD digits, status bar, menu graphics       | indexed PNGs                                                                                            |
 | `lumps/playpal/`              | the 256-color palette                       |                                                                                                         |
 | `sounds/`                     | sound effects                               | only if audio gets done                                                                                 |
@@ -420,7 +420,7 @@ The checkout is heavy (~60 MB, plus its history), but our repo only stores a poi
 1. Read `assets/freedoom-manifest.json`, which lists only what we use (about 20-40 wall textures, 10-20 flats, 1-2 skies, 3-4 monster types, pickups, the HUD font). Importing the whole repo would bloat the project with about 2000 files we never load.
 2. **Walls:** build each listed texture from `textures.cfg` by pasting its patches at their offsets onto a transparent canvas of the given size.
 3. **Palette to RGBA:** convert every image to 32-bit RGBA PNG. stb_image could read indexed PNGs directly, but converting once keeps the runtime simple and lets the PBR script work on real colors.
-4. **Sprites:** for each actor (e.g. `POSS`, the zombie trooper), collect its frames. Freedoom filenames follow Doom's convention `NAME` + frame letter + rotation: `possa1` is frame A seen from rotation 1 (front), `possh0` is frame H seen the same from every angle (death frames). Some actors use mirrored pairs (e.g. `a2a8`: one image used for rotation 2 and, flipped, for rotation 8). Read each frame's `grAb` offset, pack all frames into **one atlas per actor**, and write a JSON sidecar listing for each (frame, rotation): UV rectangle, pixel size, origin offset and a mirror flag.
+4. **Sprites:** for each actor (e.g. `POSS`, the zombie trooper), collect its frames. Freedoom filenames follow Doom's convention `NAME` + frame letter + rotation: `possa1` is frame A seen from rotation 1 (front), `possh0` is frame H seen the same from every angle (death frames). Some actors use mirrored pairs (e.g. `a2a8`: one image used for rotation 2 and, flipped, for rotation 8). Read each frame's offset from `buildcfg.txt`, pack all frames into **one atlas per actor**, and write a JSON sidecar listing for each (frame, rotation): UV rectangle, pixel size, origin offset and a mirror flag.
 5. **Credits:** copy `COPYING.adoc` and `CREDITS` into `assets/freedoom/`.
 
 **`tools/make_pbr_maps.py`** (Python with NumPy and Pillow). For each imported albedo it writes the other four maps, named `<name>_{albedo,specular,roughness,ao,emissive}.png`:
@@ -433,7 +433,7 @@ The checkout is heavy (~60 MB, plus its history), but our repo only stores a poi
 - **Material JSON:** it also writes the `"materials"` asset block (one `lit` material per texture), so nobody hand-writes 50 material entries. The level and prefab JSON only reference materials by name.
 - **Sampling:** all Freedoom textures use a `GL_NEAREST` mag filter and nearest-mipmap-linear min filter to keep the pixel-art look. No upscaling by default (suggestion 5 covers the optional learned upscale).
 
-**Sky.** Doom skies are wide strips (e.g. 256x128) meant to wrap around the horizon, not equirectangular images. The sky shader therefore uses **cylindrical mapping**: `u = atan(dir.z, dir.x) / (2*pi) * repeats`, `v` from `dir.y` over a limited vertical range, fading into a flat color sampled from the strip's top and bottom rows above and below that range. A `"skyMapping": "cylindrical" | "equirectangular"` setting in the renderer JSON keeps both options.
+**Sky.** Doom skies are wide strips (e.g. 256x128) meant to wrap around the horizon, not equirectangular images. The sky shader therefore uses **cylindrical mapping**: `u = atan(dir.z, dir.x) / (2*pi) * repeats`, `v` from `dir.y` over a limited vertical range, fading into a flat color sampled from the strip's top and bottom rows above and below that range. A `"mapping": "cylindrical" | "equirectangular"` setting in the renderer's `"sky"` JSON keeps both options.
 
 **Scale.** One sprite or texture pixel is one Doom map unit. A single `"metersPerDoomUnit"` setting in the config (Doom's player is 56 units tall, so ~1/32 gives a sensible human height) is applied to sprite quads, extruded meshes and the grid `cellSize` (64 units = one wall texture width is a natural cell).
 
@@ -451,7 +451,7 @@ The checkout is heavy (~60 MB, plus its history), but our repo only stores a poi
 - Each enemy is an entity with a `SpriteRendererComponent { "atlas": "poss", "material": "poss_lit", "animation": "walk" }`. The quad is **Y-axis-locked** (cylindrical billboard): it turns to face the camera horizontally but stays upright, as in Doom. The vertex shader builds it from the entity position and the camera's right vector, so the CPU only submits one point per sprite.
 - **Rotation choice:** take the angle between the enemy's facing direction and the direction from the enemy to the camera, split it into 8 sectors of 45 degrees, and use that sector's rotation image (or the mirrored image with flipped U when the sidecar says so). The player then sees the side or back of an enemy that isn't facing them, which also makes the AI's movement readable.
 - **Animation:** frame letters map to states in the prefab JSON, following Doom's convention for these actors: walk = A-D, attack = E-F, pain = G, death = H onwards. A small `SpriteAnimationSystem` advances frames on a per-state timer, driven by the brain's output and the game logic (pain on hit, death at 0 health).
-- **Origin:** the `grAb` offset puts the sprite's feet on the floor and centers it on the entity, so sprites with different sizes don't float or slide.
+- **Origin:** the sidecar's offset puts the sprite's feet on the floor and centers it on the entity, so sprites with different sizes don't float or slide.
 - **Lighting:** sprites use the same `LitMaterial` (albedo + generated maps) with the normal pointing back toward the camera, so ceiling lights, the flashlight and muzzle flashes light them like the walls. Fireball sprites use their emissive map and carry a point light.
 - **Transparency:** alpha-tested (`alphaThreshold`, `discard` in the shader) rather than blended, so sprites write depth and need no far-to-near sort. Blending is kept for real transparent things (glass, smoke).
 - **Collision and hit tests:** sprites get a vertical cylinder or AABB collider from the prefab, never per-pixel tests. Hitscan ray-picking uses that collider.

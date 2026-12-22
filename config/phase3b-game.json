@@ -1,5 +1,6 @@
 // Phase 3B: the game's one working scene. Every step adds its features here.
-// So far: the player (mouse looks, WASD walk, Shift runs, Space jumps) in a closed room of crates.
+// So far: the player (mouse looks, WASD walk, Shift runs, Space jumps) in a closed room of crates,
+// textured with Freedoom art under a Freedoom sky.
 // Walk into walls and slide along them, jump onto the crates, press P to print what the center of
 // the screen points at (and which triggers the player is inside).
 {
@@ -10,72 +11,35 @@
   },
   "scene": {
     "assets": {
+      // One lit material per imported Freedoom texture (startan3, crate1, comptall...), with its maps
+      // and the "pixel" sampler
+      "include": ["freedoom/materials.json"],
       "shaders": {
         "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
         "lit": { "vs": "shaders/lit.vert", "fs": "shaders/lit.frag" },
         "sky": { "vs": "shaders/sky.vert", "fs": "shaders/sky.frag" }
       },
-      "textures": {
-        "sky": "textures/sky.png",
-        "checker": "textures/checker.png",
-        "tiles_albedo": "textures/tiles_albedo.png",
-        "tiles_specular": "textures/tiles_specular.png",
-        "tiles_roughness": "textures/tiles_roughness.png",
-        "tiles_ao": "textures/tiles_ao.png",
-        "tiles_emissive": "textures/tiles_emissive.png"
-      },
       "samplers": {
         "sky": {
-          "MAG_FILTER": "GL_LINEAR",
+          "MAG_FILTER": "GL_NEAREST",
           "MIN_FILTER": "GL_LINEAR",
           "WRAP_S": "GL_REPEAT",
           "WRAP_T": "GL_CLAMP_TO_EDGE"
-        },
-        "smooth": {
-          "MAG_FILTER": "GL_LINEAR",
-          "MIN_FILTER": "GL_LINEAR_MIPMAP_LINEAR",
-          "WRAP_S": "GL_REPEAT",
-          "WRAP_T": "GL_REPEAT",
-          "MAX_ANISOTROPY": 16
         }
       },
       "meshes": {
         "cube": "models/cube.obj",
-        "sphere": "models/sphere.obj",
-        "torus": "models/torus.obj"
+        "sphere": "models/sphere.obj"
       },
       "materials": {
         "sky": {
           "type": "textured",
           "shader": "sky",
-          "texture": "sky",
+          "texture": "sky2",
           "sampler": "sky",
           "pipelineState": {
             "faceCulling": { "enabled": true, "culledFace": "GL_FRONT" },
             "depthTesting": { "enabled": true, "function": "GL_LEQUAL" }
-          }
-        },
-        "tiles": {
-          "type": "lit",
-          "shader": "lit",
-          "sampler": "smooth",
-          "albedo": "tiles_albedo",
-          "specular": "tiles_specular",
-          "roughness": "tiles_roughness",
-          "ambientOcclusion": "tiles_ao",
-          "emissive": "tiles_emissive",
-          "pipelineState": {
-            "faceCulling": { "enabled": true },
-            "depthTesting": { "enabled": true }
-          }
-        },
-        "plain": {
-          "type": "lit",
-          "shader": "lit",
-          "tint": [0.8, 0.8, 0.8, 1.0],
-          "pipelineState": {
-            "faceCulling": { "enabled": true },
-            "depthTesting": { "enabled": true }
           }
         },
         "glass": {
@@ -92,17 +56,6 @@
               "destinationFactor": "GL_ONE_MINUS_SRC_ALPHA"
             },
             "depthMask": false
-          }
-        },
-        "crate": {
-          "type": "lit",
-          "shader": "lit",
-          "sampler": "smooth",
-          "albedo": "checker",
-          "tint": [0.8, 0.55, 0.3, 1.0],
-          "pipelineState": {
-            "faceCulling": { "enabled": true },
-            "depthTesting": { "enabled": true }
           }
         },
         // Unlit markers showing where the point lights are
@@ -147,7 +100,11 @@
     "renderer": {
       "clearColor": [0.05, 0.05, 0.08, 1.0],
       "ambient": { "sky": [0.1, 0.11, 0.16], "ground": [0.04, 0.03, 0.03] },
-      "sky": { "mesh": "sphere", "material": "sky" }
+      "sky": {
+        "mesh": "sphere", "material": "sky",
+        // A Doom sky is a 256x128 strip that goes 4 times around the horizon
+        "mapping": "cylindrical", "repeats": 4, "horizon": 0.22
+      }
     },
     "world": [
       {
@@ -190,42 +147,58 @@
         ]
       },
       {
-        // Every box's collider has the same size as its mesh: the unit cube times the scale
+        // One texture pixel is 1/32 m, so a 128x128 texture covers 4x4 m: uvScale is how many
+        // times it fits on the wall. Every box's collider has the same size as its mesh
         "name": "room",
         "children": [
           {
             "name": "floor", "position": [0, -0.1, 0], "scale": [12, 0.2, 12],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "tiles" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "floor4_8", "uvScale": [6, 6] },
               { "type": "Collider", "size": [12, 0.2, 12], "static": true }
             ]
           },
           {
             "name": "back_wall", "position": [0, 2, -6], "scale": [12, 4, 0.2],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "tiles" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "comptall", "uvScale": [1.5, 1] },
               { "type": "Collider", "size": [12, 4, 0.2], "static": true }
             ]
           },
           {
-            "name": "front_wall", "position": [0, 2, 6], "scale": [12, 4, 0.2],
+            // Low, to see the sky over it. Its collider is as high as the other walls
+            "name": "front_wall", "position": [0, 0.6, 6], "scale": [12, 1.2, 0.2],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "plain" },
-              { "type": "Collider", "size": [12, 4, 0.2], "static": true }
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "stone2", "uvScale": [3, 0.3] },
+              { "type": "Collider", "size": [12, 4, 0.2], "offset": [0, 1.4, 0], "static": true }
             ]
           },
           {
             "name": "left_wall", "position": [-6, 2, 0], "scale": [0.2, 4, 12],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "tiles" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "startan3", "uvScale": [3, 1] },
               { "type": "Collider", "size": [0.2, 4, 12], "static": true }
             ]
           },
           {
             "name": "right_wall", "position": [6, 2, 0], "scale": [0.2, 4, 12],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "plain" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "brown1", "uvScale": [3, 1] },
               { "type": "Collider", "size": [0.2, 4, 12], "static": true }
+            ]
+          },
+          {
+            // Only decoration until the doors of Step 5
+            "name": "door", "position": [5.88, 1.5, 0], "scale": [0.1, 3, 3],
+            "components": [
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "bigdoor2", "uvScale": [1, 1] }
+            ]
+          },
+          {
+            // The left half of the texture is the sign, the rest is filler
+            "name": "exit_sign", "position": [5.85, 3.4, 0], "scale": [0.1, 0.5, 1],
+            "components": [
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "exitsign", "uvScale": [0.5, 1] }
             ]
           }
         ]
@@ -238,42 +211,42 @@
           {
             "name": "crate_low", "position": [-3, 0.35, 1], "scale": [1, 0.7, 1],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate1", "uvScale": [1, 0.5] },
               { "type": "Collider", "size": [1, 0.7, 1], "static": true }
             ]
           },
           {
             "name": "crate_middle", "position": [-4.2, 0.7, 1], "scale": [1.4, 1.4, 1],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate1", "uvScale": [1, 0.5] },
               { "type": "Collider", "size": [1.4, 1.4, 1], "static": true }
             ]
           },
           {
             "name": "crate_high", "position": [-4.2, 1.05, -0.7], "scale": [1.4, 2.1, 2.4],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate2", "uvScale": [1, 1] },
               { "type": "Collider", "size": [1.4, 2.1, 2.4], "static": true }
             ]
           },
           {
             "name": "crate_alone", "position": [3, 0.35, 1.5], "scale": [1, 0.7, 1],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate1", "uvScale": [1, 0.5] },
               { "type": "Collider", "size": [1, 0.7, 1], "static": true }
             ]
           },
           {
             "name": "gap_left", "position": [2.2, 1, -3], "scale": [1, 2, 1],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate2", "uvScale": [1, 1] },
               { "type": "Collider", "size": [1, 2, 1], "static": true }
             ]
           },
           {
             "name": "gap_right", "position": [4, 1, -3], "scale": [1, 2, 1],
             "components": [
-              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate" },
+              { "type": "Mesh Renderer", "mesh": "cube", "material": "crate2", "uvScale": [1, 1] },
               { "type": "Collider", "size": [1, 2, 1], "static": true }
             ]
           }
@@ -283,15 +256,24 @@
         // A bar at 2.1 m: walk under it (the player is 1.8 m tall), but a jump bumps into it
         "name": "beam", "position": [0, 2.25, -4], "scale": [2, 0.3, 2],
         "components": [
-          { "type": "Mesh Renderer", "mesh": "cube", "material": "plain" },
+          { "type": "Mesh Renderer", "mesh": "cube", "material": "tlite6_1" },
           { "type": "Collider", "size": [2, 0.3, 2], "static": true }
+        ],
+        "children": [
+          {
+            // The glow of the lamp painted on its underside
+            "name": "beam_light", "position": [0, -1.5, 0],
+            "components": [
+              { "type": "Light", "color": [1, 0.75, 0.5], "intensity": 1.5, "attenuation": [1, 0.35, 0.44] }
+            ]
+          }
         ]
       },
       {
         // A sphere: P reports the exact sphere, but walking into it stops at the box around it
         "name": "ball", "position": [0, 0.8, 0], "scale": [0.8, 0.8, 0.8],
         "components": [
-          { "type": "Mesh Renderer", "mesh": "sphere", "material": "tiles" },
+          { "type": "Mesh Renderer", "mesh": "sphere", "material": "shawn2" },
           { "type": "Collider", "shape": "sphere", "radius": 0.4, "static": true }
         ]
       },

@@ -24,6 +24,7 @@ struct RenderCommand {
     glm::vec3 center;         // its position in the world, used to sort transparent objects
     Mesh* mesh;
     Material* material;
+    glm::vec2 uv_scale;       // how many times the textures repeat over the mesh
 };
 
 // Draws the world every frame, in the order the project document asks for:
@@ -38,7 +39,8 @@ struct RenderCommand {
 // Configured from the scene file's "renderer" object (every part is optional):
 // { "clearColor": [0, 0, 0, 1],
 //   "ambient": { "sky": [0.2, 0.2, 0.25], "ground": [0.05, 0.05, 0.05] },
-//   "sky": { "mesh": "sphere", "material": "sky" },
+//   "sky": { "mesh": "sphere", "material": "sky",
+//            "mapping": "cylindrical", "repeats": 4, "horizon": 0.22 },
 //   "postprocess": { "shader": "vignette", "uniforms": { "strength": 0.6, "radius": 0.3 } } }
 struct ForwardRenderer {
     glm::vec4 clear_color = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
@@ -60,6 +62,11 @@ struct ForwardRenderer {
     // Sky (assets owned by the AssetLoaders)
     Mesh* sky_mesh = nullptr;
     Material* sky_material = nullptr;
+    // How the sky image is wrapped (see sky.frag): equirectangular covers every direction,
+    // cylindrical is a strip around the horizon, repeated sky_repeats times
+    bool sky_cylindrical = false;
+    float sky_repeats = 4.0f;
+    float sky_horizon = 0.22f; // where the horizon is in the strip: 0 = its bottom edge, 1 = its top
 
     // Post-processing
     bool postprocess_enabled = false;

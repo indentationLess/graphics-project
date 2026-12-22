@@ -25,6 +25,12 @@ void ForwardRenderer::initialize(const nlohmann::json& config) {
         const nlohmann::json& sky = config["sky"];
         sky_mesh = AssetLoader<Mesh>::get(sky.value("mesh", ""));
         sky_material = AssetLoader<Material>::get(sky.value("material", ""));
+        std::string mapping = sky.value("mapping", "equirectangular");
+        sky_cylindrical = mapping == "cylindrical";
+        if(!sky_cylindrical && mapping != "equirectangular")
+            printf("Unknown sky mapping \"%s\", using \"equirectangular\"\n", mapping.c_str());
+        sky_repeats = sky.value("repeats", sky_repeats);
+        sky_horizon = sky.value("horizon", sky_horizon);
     }
 
     if(config.contains("postprocess")) {
@@ -126,6 +132,8 @@ void ForwardRenderer::draw_command(const RenderCommand& command, const glm::mat4
     glm::mat4 MVP = VP * command.local_to_world;
     glUniformMatrix4fv(command.material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
 
+    glUniform2f(command.material->get_uniform_location("uv_scale"), command.uv_scale.x, command.uv_scale.y);
+
     // Lit materials light the object in world space, so they also need M on its own,
     // and the matrix that turns normals into world space
     const LitMaterial* lit = dynamic_cast<const LitMaterial*>(command.material);
@@ -165,6 +173,7 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
         command.center = glm::vec3(command.local_to_world * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
         command.mesh = renderer->mesh;
         command.material = renderer->material;
+        command.uv_scale = renderer->uv_scale;
         if(command.material->transparent) transparent_commands.push_back(command);
         else opaque_commands.push_back(command);
     }
@@ -215,6 +224,9 @@ void ForwardRenderer::render(World* world, glm::ivec2 framebuffer_size) {
         glm::mat4 M = glm::translate(glm::mat4(1.0f), camera_position);
         glm::mat4 MVP = VP * M;
         glUniformMatrix4fv(sky_material->get_uniform_location("MVP"), 1, GL_FALSE, &MVP[0][0]);
+        glUniform1i(sky_material->get_uniform_location("sky_cylindrical"), sky_cylindrical);
+        glUniform1f(sky_material->get_uniform_location("sky_repeats"), sky_repeats);
+        glUniform1f(sky_material->get_uniform_location("sky_horizon"), sky_horizon);
         sky_mesh->draw();
     }
 
@@ -253,4 +265,7 @@ void ForwardRenderer::destroy() {
     warned_too_many_lights = false;
     sky_mesh = nullptr;
     sky_material = nullptr;
+    sky_cylindrical = false;
+    sky_repeats = 4.0f;
+    sky_horizon = 0.22f;
 }

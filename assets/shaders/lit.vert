@@ -23,11 +23,12 @@ uniform mat4 M;    // object space -> world space (the entity's model matrix)
 uniform mat4 M_IT; // transpose(inverse(M)), computed on the CPU: keeps normals perpendicular
                    // to the surface even when the object is scaled unevenly
 uniform vec3 camera_position; // in world space
+uniform vec2 uv_scale; // how many times the textures repeat over the mesh
 
 void main() {
     gl_Position = MVP * vec4(position, 1.0);
     vs_out.color = color;
-    vs_out.tex_coord = tex_coord;
+    vs_out.tex_coord = tex_coord * uv_scale;
     vs_out.world = (M * vec4(position, 1.0)).xyz;  // a point: w = 1
     vs_out.normal = mat3(M_IT) * normal;            // a direction: no translation
     vs_out.view = camera_position - vs_out.world;

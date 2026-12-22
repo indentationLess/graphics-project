@@ -70,6 +70,8 @@ void AssetLoader<Material>::deserialize(const nlohmann::json& data);
 // Loads a scene file's whole "assets" block:
 // { "shaders": {...}, "textures": {...}, "samplers": {...}, "meshes": {...}, "materials": {...} }
 // Materials are loaded last because they find their shader/texture/sampler by name.
+// "include": ["freedoom/materials.json"] first reads more assets blocks from files in the assets
+// folder. What the scene file itself says wins over them, down to single settings of a material.
 void deserialize_all_assets(const nlohmann::json& data);
 
 // Frees every loaded asset. Materials go first since they point to the other assets.
