@@ -23,10 +23,26 @@ add_executable(game
    source/common/material/pipeline-state.cpp
    source/common/material/material.cpp
    source/common/asset-loader.cpp
+   source/common/sprite/sprite-atlas.cpp
+   source/common/ai/fsm-brain.cpp
+   source/common/ui/font.cpp
+   source/common/systems/postprocess.cpp
+   source/common/systems/hud-renderer.cpp
+   source/common/ui/canvas.cpp
+   source/states/menu-state.cpp
+   source/common/systems/combat.cpp
+   source/common/systems/enemy-ai.cpp
+   source/common/systems/projectile.cpp
+   source/common/level-builder.cpp
    source/common/ecs/entity.cpp
    source/common/ecs/world.cpp
    source/common/components/component-registry.cpp
    source/common/systems/free-camera-controller.cpp
+   source/common/systems/player-controller.cpp
+   source/common/systems/collision.cpp
+   source/common/systems/door.cpp
+   source/common/systems/weapon.cpp
+   source/common/systems/game-logic.cpp
    source/common/systems/forward-renderer.cpp
    vendor/glad/src/gl.c
 )

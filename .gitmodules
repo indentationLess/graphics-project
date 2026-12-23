@@ -1,0 +1,4 @@
+[submodule "third_party/freedoom"]
+	path = third_party/freedoom
+	url = https://github.com/freedoom/freedoom
+	shallow = true

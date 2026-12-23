@@ -1,0 +1,111 @@
+"""Turns imported sprites into real 3D models, for weapons and pickups.
+
+Every solid pixel of the sprite becomes a small block, `depth` pixels thick. Faces between two
+blocks can never be seen, so only the outline gets side faces, and neighboring faces are merged
+into bigger rectangles. The UVs point into the sprite's atlas, so the model uses the sprite's own
+lit material (e.g. "shot"), and every side has the color of the pixel it belongs to.
+
+Reads "meshes" in assets/freedoom-manifest.json: { "SHOT": { "frame": "A", "depth": 4 } }
+Writes assets/freedoom/models/shot.obj: one unit per pixel, centered on the origin, the picture
+seen from +Z. Scale it in the scene (1/32 gives a sprite its Doom size).
+
+Usage (after import_freedoom.py; needs NumPy and Pillow): python3 tools/sprite_to_mesh.py
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets/freedoom"
+
+
+def merge_rectangles(solid):
+    """Covers the True cells with rectangles (x, y, width, height), growing right, then down"""
+    remaining, rectangles = solid.copy(), []
+    height, width = solid.shape
+    for y in range(height):
+        for x in range(width):
+            if not remaining[y, x]: continue
+            w = 1
+            while x + w < width and remaining[y, x + w]: w += 1
+            h = 1
+            while y + h < height and remaining[y + h, x:x + w].all(): h += 1
+            remaining[y:y + h, x:x + w] = False
+            rectangles.append((x, y, w, h))
+    return rectangles
+
+
+def find_runs(edge):
+    """The stretches of True in each row: (row, start, end)"""
+    runs = []
+    for row, cells in enumerate(edge):
+        padded = np.concatenate([[False], cells, [False]]).astype(int)
+        changes = np.flatnonzero(np.diff(padded))
+        runs += [(row, start, end) for start, end in zip(changes[::2], changes[1::2])]
+    return runs
+
+
+def build_faces(solid, depth):
+    """Returns (normal, corners): each corner is ((x, y, z), (pixel x, pixel y)), counter-clockwise
+    seen from outside. Pixel y grows down, as in the image."""
+    height, width = solid.shape
+    near, far = depth / 2, -depth / 2
+    def corner(px, py, z, u=None, v=None):
+        return (px - width / 2, height / 2 - py, z), (px if u is None else u, py if v is None else v)
+
+    faces = []
+    for x, y, w, h in merge_rectangles(solid):
+        left, right, top, bottom = x, x + w, y, y + h
+        faces.append(((0, 0, 1), [corner(left, bottom, near), corner(right, bottom, near),
+                                  corner(right, top, near), corner(left, top, near)]))
+        faces.append(((0, 0, -1), [corner(right, bottom, far), corner(left, bottom, far),
+                                   corner(left, top, far), corner(right, top, far)]))
+
+    # Sides: where a solid pixel has no solid neighbor. Across the thickness the UV stays in the
+    # middle of the pixel row (+ 0.5), so the side is that pixel's color.
+    empty = np.pad(~solid, 1, constant_values=True)
+    for y, a, b in find_runs(solid & empty[:-2, 1:-1]):  # nothing above
+        faces.append(((0, 1, 0), [corner(a, y, near, v=y + 0.5), corner(b, y, near, v=y + 0.5),
+                                  corner(b, y, far, v=y + 0.5), corner(a, y, far, v=y + 0.5)]))
+    for y, a, b in find_runs(solid & empty[2:, 1:-1]):  # nothing below
+        faces.append(((0, -1, 0), [corner(a, y + 1, far, v=y + 0.5), corner(b, y + 1, far, v=y + 0.5),
+                                   corner(b, y + 1, near, v=y + 0.5), corner(a, y + 1, near, v=y + 0.5)]))
+    for x, a, b in find_runs((solid & empty[1:-1, :-2]).T):  # nothing to the left
+        faces.append(((-1, 0, 0), [corner(x, b, far, u=x + 0.5), corner(x, b, near, u=x + 0.5),
+                                   corner(x, a, near, u=x + 0.5), corner(x, a, far, u=x + 0.5)]))
+    for x, a, b in find_runs((solid & empty[1:-1, 2:]).T):  # nothing to the right
+        faces.append(((1, 0, 0), [corner(x + 1, b, near, u=x + 0.5), corner(x + 1, b, far, u=x + 0.5),
+                                  corner(x + 1, a, far, u=x + 0.5), corner(x + 1, a, near, u=x + 0.5)]))
+    return faces
+
+
+def main():
+    manifest = json.loads((ROOT / "assets/freedoom-manifest.json").read_text())
+    (OUT / "models").mkdir(parents=True, exist_ok=True)
+    for actor, settings in manifest["meshes"].items():
+        name = actor.lower()
+        view = json.loads((OUT / f"sprites/{name}.json").read_text())["frames"][settings["frame"]][0]
+        atlas = Image.open(OUT / f"sprites/{name}_albedo.png")
+        left, bottom, right, top = view["uv"]
+        # The frame's top-left corner in the atlas, in pixels from the atlas's top-left corner
+        x0, y0 = round(left * atlas.width), round((1 - top) * atlas.height)
+        w, h = view["size"]
+        solid = np.asarray(atlas)[y0:y0 + h, x0:x0 + w, 3] > 127
+
+        lines = [f"# Generated by tools/sprite_to_mesh.py from Freedoom's {actor} sprite"]
+        faces = build_faces(solid, settings["depth"])
+        for normal, corners in faces:
+            for (x, y, z), (px, py) in corners:
+                lines.append(f"v {x:g} {y:g} {z:g}")
+                lines.append(f"vt {(x0 + px) / atlas.width:.6g} {1 - (y0 + py) / atlas.height:.6g}")
+            lines.append("vn {} {} {}".format(*normal))
+        for i in range(len(faces)):
+            lines.append("f " + " ".join(f"{4 * i + k}/{4 * i + k}/{i + 1}" for k in (1, 2, 3, 4)))
+        (OUT / f"models/{name}.obj").write_text("\n".join(lines) + "\n")
+        print(f"{name}.obj: {int(solid.sum())} pixels, {2 * len(faces)} triangles")
+
+
+if __name__ == "__main__":
+    main()

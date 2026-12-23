@@ -1,0 +1,656 @@
+// Phase 3B: the game's one working scene. Every step adds its features here.
+// "screens" are the menu, win and game-over pages; "scene" is the game itself: a level built from
+// the map in "level", with Freedoom art under a Freedoom sky. Find the red keycard and reach the exit.
+// Set "firstState" to "play" to skip the menu while working on the level. Press P to print what the center of the
+// screen points at (and which triggers the player is inside, like the exit).
+{
+  "window": {
+    "title": "DOOM AND DESPAIR",
+    "size": [1280, 720],
+    "fullscreen": false
+  },
+  "firstState": "menu",
+  "screens": {
+    // Loaded by every screen
+    "assets": {
+      "shaders": { "ui": { "vs": "shaders/ui.vert", "fs": "shaders/textured.frag" } },
+      "textures": {
+        "bossback": "freedoom/graphics/bossback.png",
+        "pfub1": "freedoom/graphics/pfub1.png",
+        "endpic": "freedoom/graphics/endpic.png",
+        "m_skull1": "freedoom/graphics/m_skull1.png"
+      },
+      "fonts": { "small": "freedoom/graphics/stcfn.json" }
+    },
+    // The screen is 180 units high. Positions: X from the middle, Y from the top
+    "menu": {
+      "background": "bossback",
+      "backgroundTint": [0.6, 0.6, 0.6, 1],
+      "texts": [
+        { "text": "DOOM AND DESPAIR", "position": [0, 34], "scale": 2, "color": [1, 0.8, 0.3, 1] },
+        { "text": "Find the red keycard and get out", "position": [0, 60], "color": [0.8, 0.8, 0.8, 1] },
+        { "text": "WASD move   Shift run   Space jump", "position": [0, 140], "color": [0.6, 0.6, 0.6, 1] },
+        { "text": "Mouse shoot   E open   F light", "position": [0, 150], "color": [0.6, 0.6, 0.6, 1] },
+        { "text": "Art by the Freedoom project", "position": [0, 167], "color": [0.6, 0.6, 0.6, 1] }
+      ],
+      "cursor": "m_skull1",
+      "optionsPosition": [0, 90],
+      "options": [
+        { "text": "New game", "action": "play" },
+        { "text": "Quit", "action": "quit" }
+      ],
+      "escape": "quit"
+    },
+    "game-over": {
+      "background": "pfub1",
+      "backgroundTint": [0.8, 0.35, 0.3, 1],
+      "texts": [ { "text": "You died", "position": [0, 45], "scale": 4, "color": [1, 0.15, 0.1, 1] } ],
+      "cursor": "m_skull1",
+      "optionsPosition": [0, 105],
+      "options": [
+        { "text": "Try again", "action": "play" },
+        { "text": "Main menu", "action": "menu" }
+      ],
+      "escape": "menu"
+    },
+    "win": {
+      "background": "endpic",
+      "backgroundTint": [0.6, 0.6, 0.6, 1],
+      "texts": [
+        { "text": "You escaped", "position": [0, 45], "scale": 3, "color": [0.4, 1, 0.4, 1] },
+        { "text": "The facility is behind you", "position": [0, 80], "color": [0.8, 0.8, 0.8, 1] }
+      ],
+      "cursor": "m_skull1",
+      "optionsPosition": [0, 105],
+      "options": [
+        { "text": "Play again", "action": "play" },
+        { "text": "Main menu", "action": "menu" }
+      ],
+      "escape": "menu"
+    }
+  },
+  "scene": {
+    "assets": {
+      // One lit material per imported Freedoom texture (startan3, crate1, comptall...), with its maps
+      // and the "pixel" sampler
+      "include": ["freedoom/materials.json", "models/props.json"],
+      "shaders": {
+        "tinted": { "vs": "shaders/tinted.vert", "fs": "shaders/tinted.frag" },
+        "lit": { "vs": "shaders/lit.vert", "fs": "shaders/lit.frag" },
+        "sprite": { "vs": "shaders/sprite.vert", "fs": "shaders/lit.frag" },
+        "sky": { "vs": "shaders/sky.vert", "fs": "shaders/sky.frag" },
+        "ui": { "vs": "shaders/ui.vert", "fs": "shaders/textured.frag" },
+        "retro": { "vs": "shaders/postprocess/fullscreen.vert", "fs": "shaders/postprocess/retro.frag" },
+        "damage_flash": { "vs": "shaders/postprocess/fullscreen.vert", "fs": "shaders/postprocess/damage-flash.frag" }
+      },
+      "textures": { "stkeys2": "freedoom/graphics/stkeys2.png" },
+      "fonts": {
+        "small": "freedoom/graphics/stcfn.json",
+        "digits": "freedoom/graphics/sttnum.json"
+      },
+      "samplers": {
+        "sky": {
+          "MAG_FILTER": "GL_NEAREST",
+          "MIN_FILTER": "GL_LINEAR",
+          "WRAP_S": "GL_REPEAT",
+          "WRAP_T": "GL_CLAMP_TO_EDGE"
+        }
+      },
+      "meshes": {
+        "cube": "models/cube.obj",
+        "sphere": "models/sphere.obj",
+        // Freedoom sprites made 3D by tools/sprite_to_mesh.py, one unit per pixel
+        "shotgun": "freedoom/models/shot.obj",
+        "muzzle_flash": "freedoom/models/pisf.obj",
+        "shel": "freedoom/models/shel.obj",
+        "stim": "freedoom/models/stim.obj",
+        "medi": "freedoom/models/medi.obj",
+        "arm1": "freedoom/models/arm1.obj",
+        "rkey": "freedoom/models/rkey.obj"
+      },
+      "materials": {
+        // The included props are bright and clean: darker, they fit the level better
+        "server": { "tint": [0.45, 0.45, 0.5, 1] },
+        "audio_rack": { "tint": [0.7, 0.68, 0.65, 1] },
+        "radio": { "tint": [0.7, 0.7, 0.7, 1] },
+        "power_supply": { "tint": [0.6, 0.6, 0.6, 1] },
+        "keyboard": { "tint": [0.7, 0.7, 0.7, 1] },
+        "sky": {
+          "type": "textured",
+          "shader": "sky",
+          "texture": "sky2",
+          "sampler": "sky",
+          "pipelineState": {
+            "faceCulling": { "enabled": true, "culledFace": "GL_FRONT" },
+            "depthTesting": { "enabled": true, "function": "GL_LEQUAL" }
+          }
+        }
+      }
+    },
+    "renderer": {
+      "clearColor": [0.05, 0.05, 0.08, 1.0],
+      "ambient": { "sky": [0.1, 0.11, 0.16], "ground": [0.04, 0.03, 0.03] },
+      "sky": {
+        "mesh": "sphere",
+        "material": "sky",
+        // A Doom sky is a 256x128 strip that goes 4 times around the horizon
+        "mapping": "cylindrical",
+        "repeats": 4,
+        "horizon": 0.22
+      },
+      // Effects on the finished picture, from first to last. Reorder or remove them freely
+      "postprocess": [
+        { "shader": "retro", "uniforms": { "rows": 360, "levels": 24 } },
+        { "shader": "damage_flash", "uniforms": { "strength": "player.damage_flash" } }
+      ]
+    },
+    // Drawn over the picture. The screen is 180 units high; anchor [0, 0] is its top-left corner and
+    // [1, 1] its bottom-right one
+    "hud": [
+      // Crosshair
+      { "size": [1, 7], "color": [1, 1, 1, 0.7], "anchor": [0.5, 0.5], "showIf": "player.alive" },
+      { "size": [7, 1], "color": [1, 1, 1, 0.7], "anchor": [0.5, 0.5], "showIf": "player.alive" },
+      // Health and armor on the left, shells and the keycard on the right
+      { "text": "Health", "color": [0.8, 0.8, 0.8, 1], "anchor": [0, 1], "position": [8, -25] },
+      { "text": "{player.health}%", "font": "digits", "color": [1, 0.25, 0.15, 1], "anchor": [0, 1], "position": [8, -6] },
+      { "text": "Armor", "color": [0.8, 0.8, 0.8, 1], "anchor": [0, 1], "position": [72, -25], "showIf": "player.armor" },
+      { "text": "{player.armor}%", "font": "digits", "color": [0.35, 0.9, 0.35, 1], "anchor": [0, 1], "position": [72, -6], "showIf": "player.armor" },
+      { "text": "Shells", "color": [0.8, 0.8, 0.8, 1], "anchor": [1, 1], "position": [-8, -25] },
+      { "text": "{player.ammo.shells}", "font": "digits", "color": [1, 0.8, 0.3, 1], "anchor": [1, 1], "position": [-8, -6] },
+      { "texture": "stkeys2", "scale": 2, "anchor": [1, 1], "position": [-56, -9], "showIf": "player.key.red" },
+      { "text": "{message}", "color": [1, 0.8, 0.3, 1], "anchor": [0.5, 0], "position": [0, 10] }
+    ],
+    // One texture pixel is one Doom unit: 1/32 m, so a 128x128 texture covers 4x4 m
+    "metersPerDoomUnit": 0.03125,
+    // The map seen from above. The top-left corner is the world's origin, columns go toward +X and
+    // rows toward +Z, so the player starts looking up the page.
+    "level": {
+      "cellSize": 64,
+      "wallHeight": 128,
+      "walls": {
+        "%": "comptall",
+        "=": "brown1",
+        "#": "startan3",
+        "B": "stone2"
+      },
+      "floors": {
+        ".": { "floor": "floor4_8", "ceiling": "ceil3_5" },
+        ",": { "floor": "flat5_4" } // no ceiling: a courtyard, open to the sky
+      },
+      "spawns": {
+        "P": "player",
+        "L": "ceiling_light",
+        "l": "lamp_post",
+        "c": "crate_low",
+        "C": "crate_high",
+        "X": "exit",
+        "K": "red_keycard",
+        "s": "shells",
+        "h": "stimpack",
+        "H": "medikit",
+        "A": "armor",
+        "T": "audio_rack",
+        "S": "server_rack",
+        "d": "desk",
+        "z": "zombie",
+        "i": "imp",
+        // Doors are two cells wide: the symbol marks the left or upper cell, and the next one is floor
+        "D": "door",
+        "R": "red_door",
+        "r": "red_door_sideways"
+      },
+      "grid": [
+        "%%%%%%%%%%%===========",
+        "%.K.T.SS..%=.i.s....X=",
+        "%..L...L..%=...L..c..=",
+        "%...i.....r....z.....=",
+        "%......C.s.....cC..H.=",
+        "%..L...L..%=.........=",
+        "%......d..%====..=====",
+        "%%%%..%%%%%   #L.#    ",
+        "   #D.#       #R.#    ",
+        "BBBB,,BBBBBBBBB,,BBBBB",
+        "B,s,z,,,,,A,,,,,,,,,,B",
+        "B,,l,,,,,,,,,z,,,,l,,B",
+        "B,,,,BB,,,cC,,,BB,,,,B",
+        "B,,,,h,,,,,,,,,,,,s,,B",
+        "BBBBBBBBB,,,BBBBBBBBBB",
+        "        #...#         ",
+        "     ####.L.####      ",
+        "     #.........#      ",
+        "     #....P....#      ",
+        "     ###########      "
+      ]
+    },
+    // Entity templates. The level's "spawns" place them by symbol, and any entity can use one with
+    // "prefab": "name". The position is relative to the middle of the cell, at floor height.
+    "prefabs": {
+      "player": {
+        // The body: its origin is at the feet, and it turns left/right
+        "name": "player",
+        "components": [
+          {
+            "type": "Player",
+            "moveSpeed": 4,
+            "runSpeed": 7,
+            "jumpSpeed": 5,
+            "gravity": 15,
+            "eyeHeight": 1.6,
+            "mouseSensitivity": 0.002,
+            "ammo": { "shells": 20 }
+          },
+          { "type": "Health", "health": 100 },
+          {
+            "type": "Collider",
+            "shape": "box",
+            "size": [0.6, 1.8, 0.6],
+            "offset": [0, 0.9, 0]
+          }
+        ],
+        "children": [
+          // The head: placed at eyeHeight by the controller, and it tilts up/down
+          {
+            "name": "camera",
+            "components": [
+              // "near" is small because the gun is very close to the camera
+              { "type": "Camera", "fovY": 70, "near": 0.04, "far": 100 }
+            ],
+            "children": [
+              {
+                // The sprite is a side view pointing right (+X): turned 90 degrees it points
+                // forward. It is small and close, not big and far (which looks the same), so it
+                // doesn't poke into the wall the player is standing at.
+                "name": "shotgun",
+                "position": [0.075, -0.075, -0.2],
+                "rotation": [0, 90, 0],
+                "scale": [0.006, 0.006, 0.006],
+                "components": [
+                  { "type": "Mesh Renderer", "mesh": "shotgun", "material": "shot" },
+                  { "type": "Weapon", "damage": 10, "pellets": 7, "spread": 4, "range": 50, "fireRate": 1.2,
+                    "ammoType": "shells", "muzzle": "muzzle", "flashTime": 0.05,
+                    "recoilDistance": 0.04, "recoilAngle": 10 }
+                ],
+                "children": [
+                  {
+                    // In the gun's own axes, in pixels: at the end of the barrel, facing the camera
+                    "name": "muzzle",
+                    "position": [21, 4, 0],
+                    "rotation": [0, -90, 0],
+                    "scale": [0.6, 0.6, 0.6],
+                    "components": [
+                      { "type": "Mesh Renderer", "mesh": "muzzle_flash", "material": "pisf", "visible": false },
+                      { "type": "Light", "enabled": false, "color": [1, 0.75, 0.4], "intensity": 6, "attenuation": [1, 0.1, 0.06] }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "flashlight",
+                "position": [-0.15, -0.1, 0],
+                "components": [
+                  { "type": "Light", "lightType": "spot", "enabled": false, "color": [1, 0.96, 0.85], "intensity": 2.5,
+                    "attenuation": [1, 0.02, 0.004], "cone": { "inner": 12, "outer": 26 } }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "ceiling_light": {
+        // A lamp panel on the 4 m high ceiling, with its light a bit below it
+        "name": "ceiling_light",
+        "position": [0, 3.95, 0],
+        "scale": [2, 0.1, 2],
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "cube", "material": "tlite6_1" }
+        ],
+        "children": [
+          {
+            "name": "light",
+            "position": [0, -5, 0], // the parent's scale is 0.1, so this is 0.5 m below it
+            "components": [
+              {
+                "type": "Light",
+                "color": [1, 0.8, 0.6],
+                "intensity": 5,
+                "attenuation": [1, 0.35, 0.2]
+              }
+            ]
+          }
+        ]
+      },
+      "lamp_post": {
+        "name": "lamp_post",
+        "position": [0, 1.5, 0],
+        "scale": [0.25, 3, 0.25],
+        "components": [
+          {
+            "type": "Mesh Renderer",
+            "mesh": "cube",
+            "material": "lite3",
+            "uvScale": [0.25, 0.75]
+          },
+          { "type": "Collider", "size": [0.25, 3, 0.25], "static": true }
+        ],
+        "children": [
+          {
+            "name": "light",
+            "components": [
+              {
+                "type": "Light",
+                "color": [0.7, 0.85, 1],
+                "intensity": 5,
+                "attenuation": [1, 0.22, 0.1]
+              }
+            ]
+          }
+        ]
+      },
+      // Low enough to jump onto (0.7 m), and from there onto the high one (1.4 m)
+      "crate_low": {
+        "name": "crate_low",
+        "position": [0, 0.35, 0],
+        "scale": [1.4, 0.7, 1.4],
+        "components": [
+          {
+            "type": "Mesh Renderer",
+            "mesh": "cube",
+            "material": "crate1",
+            "uvScale": [1, 0.5]
+          },
+          { "type": "Collider", "size": [1.4, 0.7, 1.4], "static": true },
+          { "type": "Health", "health": 150, "removeOnDeath": true }
+        ]
+      },
+      "crate_high": {
+        "prefab": "crate_low",
+        "name": "crate_high",
+        "position": [0, 0.7, 0],
+        "scale": [1.4, 1.4, 1.4],
+        "components": [
+          { "type": "Mesh Renderer", "material": "crate2" },
+          { "type": "Collider", "size": [1.4, 1.4, 1.4] }
+        ]
+      },
+      "door": {
+        // Opens by itself. It closes off a corridor that runs up and down the map, and sinks into
+        // the floor: going up, it would stick out above the walls and be seen from the courtyard
+        "name": "door",
+        "position": [1, 2, 0],
+        "scale": [4, 4, 0.3],
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "cube", "material": "bigdoor2" },
+          { "type": "Collider", "size": [4, 4, 0.3], "kinematic": true },
+          { "type": "Door", "openOffset": [0, -4.05, 0], "speed": 8, "openDistance": 2, "closeDelay": 1 }
+        ]
+      },
+      "red_door": {
+        // Needs the red keycard and E
+        "prefab": "door",
+        "name": "red_door",
+        "components": [
+          { "type": "Door", "requiredKey": "red", "speed": 5, "openDistance": 1.5, "closeDelay": 3 }
+        ],
+        "children": [
+          // Glowing red strips along both edges. Relative to the door's scale: 0.25 m wide
+          {
+            "name": "strip", "position": [-0.46875, 0, 0], "scale": [0.0625, 1, 1.3],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "doorred" } ]
+          },
+          {
+            "name": "strip", "position": [0.46875, 0, 0], "scale": [0.0625, 1, 1.3],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "doorred" } ]
+          }
+        ]
+      },
+      "red_door_sideways": {
+        // The same for a passage that runs left and right. Colliders don't rotate, so it needs its own size
+        "prefab": "red_door",
+        "position": [0, 2, 1],
+        "rotation": [0, 90, 0],
+        "components": [ { "type": "Collider", "size": [0.3, 4, 4] } ]
+      },
+      // What all pickups share: they float, spin, and are collected by touching them. One sprite
+      // pixel is one Doom unit, so the scale is the same as metersPerDoomUnit
+      "pickup": {
+        "position": [0, 0.6, 0],
+        "scale": [0.03125, 0.03125, 0.03125],
+        "components": [
+          { "type": "Movement", "angularVelocity": [0, 90, 0], "bobHeight": 0.08, "bobTime": 2 },
+          { "type": "Collider", "size": [1, 1.2, 1], "trigger": true }
+        ]
+      },
+      "shells": {
+        "prefab": "pickup",
+        "name": "shells",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "shel", "material": "shel" },
+          { "type": "Pickup", "kind": "ammo", "name": "shells", "amount": 8 }
+        ]
+      },
+      "stimpack": {
+        "prefab": "pickup",
+        "name": "stimpack",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "stim", "material": "stim" },
+          { "type": "Pickup", "kind": "health", "amount": 10 }
+        ]
+      },
+      "medikit": {
+        "prefab": "pickup",
+        "name": "medikit",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "medi", "material": "medi" },
+          { "type": "Pickup", "kind": "health", "amount": 25 }
+        ]
+      },
+      "armor": {
+        "prefab": "pickup",
+        "name": "armor",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "arm1", "material": "arm1" },
+          { "type": "Pickup", "kind": "armor", "amount": 100 }
+        ]
+      },
+      "red_keycard": {
+        "prefab": "pickup",
+        "name": "red_keycard",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "rkey", "material": "rkey" },
+          { "type": "Pickup", "kind": "key", "name": "red" },
+          // A soft red glow, so it is found in the dark
+          { "type": "Light", "color": [1, 0.15, 0.1], "intensity": 1.2, "attenuation": [1, 0.7, 1.2] }
+        ]
+      },
+      // Props converted from panels-and-things.blend by tools/import_blend.py. They are in meters,
+      // stand on the floor and face +Z (down the map); turn the prefab to face another way.
+      "audio_rack": {
+        "name": "audio_rack",
+        "components": [
+          { "type": "Mesh Renderer", "mesh": "audio_rack", "material": "audio_rack" },
+          { "type": "Collider", "size": [1.7, 2.17, 1.72], "offset": [0, 1.085, 0], "static": true }
+        ]
+      },
+      "server_rack": {
+        // Ten servers in a cabinet of plain boxes
+        "name": "server_rack",
+        "components": [
+          { "type": "Collider", "size": [1.56, 1.8, 1.46], "offset": [0, 0.9, 0], "static": true }
+        ],
+        "children": [
+          {
+            "name": "side", "position": [-0.74, 0.9, 0], "scale": [0.08, 1.8, 1.46],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "support2", "uvScale": [0.7, 0.45] } ]
+          },
+          {
+            "name": "side", "position": [0.74, 0.9, 0], "scale": [0.08, 1.8, 1.46],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "support2", "uvScale": [0.7, 0.45] } ]
+          },
+          {
+            "name": "top", "position": [0, 1.76, 0], "scale": [1.4, 0.08, 1.46],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "support2", "uvScale": [0.7, 0.35] } ]
+          },
+          { "name": "server", "position": [0, 0.1, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.26, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.42, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.58, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.74, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 0.9, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.06, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.22, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.38, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] },
+          { "name": "server", "position": [0, 1.54, 0], "components": [ { "type": "Mesh Renderer", "mesh": "server", "material": "server" } ] }
+        ]
+      },
+      "desk": {
+        // Stands at the wall below it on the map, and is used from above: turned to face -Z
+        "name": "desk",
+        "position": [0, 0, 0.5],
+        "rotation": [0, 180, 0],
+        "components": [
+          { "type": "Collider", "size": [1.9, 0.9, 0.9], "offset": [0, 0.45, 0], "static": true }
+        ],
+        "children": [
+          {
+            "name": "desk_top", "position": [0, 0.86, 0], "scale": [1.9, 0.08, 0.9],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "shawn2", "uvScale": [1, 0.25] } ]
+          },
+          {
+            "name": "desk_side", "position": [-0.9, 0.41, 0], "scale": [0.08, 0.82, 0.86],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "shawn2", "uvScale": [0.4, 0.2] } ]
+          },
+          {
+            "name": "desk_side", "position": [0.9, 0.41, 0], "scale": [0.08, 0.82, 0.86],
+            "components": [ { "type": "Mesh Renderer", "mesh": "cube", "material": "shawn2", "uvScale": [0.4, 0.2] } ]
+          },
+          { "name": "radio", "position": [-0.6, 0.9, -0.1], "rotation": [0, 15, 0], "components": [ { "type": "Mesh Renderer", "mesh": "radio", "material": "radio" } ] },
+          { "name": "power_supply", "position": [0.6, 0.9, -0.1], "rotation": [0, -20, 0], "components": [ { "type": "Mesh Renderer", "mesh": "power_supply", "material": "power_supply" } ] },
+          { "name": "keyboard", "position": [0, 0.9, 0.2], "components": [ { "type": "Mesh Renderer", "mesh": "keyboard", "material": "keyboard" } ] }
+        ]
+      },
+      "zombie": {
+        // Shoots bullets that hit at once, but not very precisely. Faces down the map
+        "name": "zombie",
+        "rotation": [0, 180, 0],
+        "components": [
+          {
+            "type": "Sprite Renderer", "atlas": "poss", "material": "poss", "pixelSize": 0.03125,
+            "animation": "idle",
+            "animations": {
+              "idle": { "frames": "AB", "frameTime": 0.5 },
+              "walk": { "frames": "ABCD", "frameTime": 0.2 },
+              "attack": { "frames": "EFE", "frameTime": 0.25, "loop": false },
+              "pain": { "frames": "G", "frameTime": 0.2, "loop": false },
+              "death": { "frames": "HIJKL", "frameTime": 0.15, "loop": false }
+            }
+          },
+          { "type": "Collider", "size": [0.8, 1.75, 0.8], "offset": [0, 0.875, 0] },
+          { "type": "Health", "health": 30 },
+          { "type": "Brain", "kind": "fsm" },
+          {
+            "type": "Enemy", "moveSpeed": 2, "turnSpeed": 180, "sightRange": 20, "memory": 8, "painChance": 0.75,
+            "attackRange": 15, "attackCooldown": 1.6, "attackDelay": 0.25, "damage": 8, "spread": 3
+          }
+        ]
+      },
+      "imp": {
+        // Throws fireballs, which can be dodged. Faces down the map
+        "name": "imp",
+        "rotation": [0, 180, 0],
+        "components": [
+          {
+            "type": "Sprite Renderer", "atlas": "troo", "material": "troo", "pixelSize": 0.03125,
+            "animation": "idle",
+            "animations": {
+              "idle": { "frames": "AB", "frameTime": 0.5 },
+              "walk": { "frames": "ABCD", "frameTime": 0.2 },
+              "attack": { "frames": "EFG", "frameTime": 0.2, "loop": false },
+              "pain": { "frames": "H", "frameTime": 0.2, "loop": false },
+              "death": { "frames": "IJKLM", "frameTime": 0.15, "loop": false }
+            }
+          },
+          { "type": "Collider", "size": [0.8, 1.75, 0.8], "offset": [0, 0.875, 0] },
+          { "type": "Health", "health": 60 },
+          { "type": "Brain", "kind": "fsm" },
+          {
+            "type": "Enemy", "moveSpeed": 2.5, "turnSpeed": 180, "sightRange": 20, "memory": 8, "painChance": 0.6,
+            "attackRange": 18, "attackCooldown": 2, "attackDelay": 0.4, "projectile": "fireball"
+          }
+        ]
+      },
+      "fireball": {
+        // Thrown by the imp: it flies, lights up the walls it passes, and explodes
+        "name": "fireball",
+        "components": [
+          {
+            "type": "Sprite Renderer", "atlas": "bal1", "material": "bal1", "pixelSize": 0.03125, "standing": false,
+            "animation": "fly",
+            "animations": {
+              "fly": { "frames": "AB", "frameTime": 0.12 },
+              "explode": { "frames": "CDE", "frameTime": 0.12, "loop": false }
+            }
+          },
+          { "type": "Light", "lightType": "point", "color": [1, 0.45, 0.15], "intensity": 3, "attenuation": [1, 0.35, 0.44] },
+          { "type": "Projectile", "speed": 9, "damage": 12, "lifetime": 5 }
+        ]
+      },
+      "exit": {
+        // A trigger that fills the cell, and a sign on the wall behind it (toward -Z)
+        "name": "exit",
+        "components": [
+          {
+            "type": "Collider",
+            "size": [2, 2, 2],
+            "offset": [0, 1, 0],
+            "trigger": true
+          },
+          { "type": "Exit", "requiredKey": "red" }
+        ],
+        "children": [
+          {
+            "name": "exit_sign",
+            "position": [0, 2.8, -0.95],
+            "scale": [1, 0.5, 0.1],
+            // The left half of the texture is the sign, the rest is filler
+            "components": [
+              {
+                "type": "Mesh Renderer",
+                "mesh": "cube",
+                "material": "exitsign",
+                "uvScale": [0.5, 1]
+              }
+            ]
+          },
+          {
+            "name": "exit_light",
+            "position": [0, 2.5, -0.5],
+            "components": [
+              {
+                "type": "Light",
+                "color": [1, 0.15, 0.1],
+                "intensity": 1.5,
+                "attenuation": [1, 0.7, 1.2]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    // Entities that don't belong to a cell of the map
+    "world": [
+      {
+        // Dim blue moonlight. Lights cast no shadows, so it also reaches the rooms: keep it weak
+        "name": "moon",
+        "rotation": [-55, 30, 0],
+        "components": [
+          {
+            "type": "Light",
+            "lightType": "directional",
+            "color": [0.6, 0.7, 1.0],
+            "intensity": 0.12
+          }
+        ]
+      }
+    ]
+  }
+}
