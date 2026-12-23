@@ -6,6 +6,9 @@
 *.lo
 *.o
 *.obj
+# ...but Wavefront .obj models are assets, not compiled objects
+!assets/models/*.obj
+!assets/freedoom/models/*.obj
 
 # Precompiled Headers
 *.gch
@@ -67,3 +70,5 @@ vcpkg_installed/
 Testing/
 .cache/
 .DS_Store
+docs/Labs
+*.blend
