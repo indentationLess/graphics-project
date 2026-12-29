@@ -12,7 +12,7 @@
 #include "states/play-state.hpp"
 
 int main(int argc, char** argv) {
-    const char* config_path = argc > 1 ? argv[1] : CONFIG_DIR "phase2-test.json";
+    const char* config_path = argc > 1 ? argv[1] : CONFIG_DIR "phase3b-game.json";
 
     Application application;
     application.register_state<PlayState>("play");
